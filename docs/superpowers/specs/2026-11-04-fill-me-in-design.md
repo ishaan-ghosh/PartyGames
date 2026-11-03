@@ -95,7 +95,8 @@ permissions, teams, saving game history.
 
 ### Small rounds
 
-- **No answers played:** the round ends at once with no winner and counts toward the game length.
+- **No answers played:** the "No answers" notice shows (§2 Notices), there's no winner, and the round
+  counts toward the game length.
 - **One answer:** it is revealed and wins automatically (+3), whether or not the judge is online. No
   betting.
 - **Two answers:** the judge picks as usual, but betting is off.
@@ -109,28 +110,42 @@ timers run, and every device shows "Waiting for players…". It resumes with the
 are connected. The host can still End the game while paused (Skip does nothing then). The check runs
 only between rounds; a drop mid-round never freezes it.
 
+If the game would pause but every remaining round's judge was kicked or has been offline for 10 s or
+more, nothing playable is left, so the **game ends** instead of pausing.
+
+### Notices
+
+A skipped round, or a round with no answers, shows a 3 s **notice** phase: "Round skipped" or "No
+answers". It gives no points and reveals nothing beyond the notice. Host Skip ends a notice early. The
+pause check runs after it, before the next round.
+
 ### Judge offline
 
 - **Before their round:** if the judge was kicked, or has been offline for 10 s or more, when their round
-  would start, their turn is **skipped at once**: it counts toward the game length, nothing is shown
-  beyond "Round skipped", and the next round starts (the pause check runs again first).
-- **During their round:** play continues as normal, and answers auto-reveal every 8 s. When the last
-  answer is revealed, if the judge is offline, the crowd pick happens as soon as they have been gone
-  10 s, or at the pick deadline if that comes first. A judge who comes back in time picks as usual.
+  would start, their turn is **skipped**: the "Round skipped" notice shows (§2 Notices), the round counts
+  toward the game length, and then the next round starts (the pause check runs again first). A judge
+  offline for less than 10 s at that moment falls under the next rule instead.
+- **During their round:** play continues as normal, and answers auto-reveal every 8 s. If the judge is
+  offline after the last reveal, the crowd pick happens at the **later** of (last reveal + 8 s) and
+  (judge's drop + 10 s), and never after the pick deadline. So the last answer always gets at least 8 s
+  of betting. While the judge is offline, the view's Pick deadline is that crowd-pick time, so phones
+  count down to it. A judge who comes back in time picks as usual, and the deadline returns to the
+  normal one.
 
 ### Players offline or kicked
 
 - An answer played before dropping still counts, and so does a bet.
 - A **kicked** player is offline for good: their played answer and bet stand, their judge turns are
-  skipped at once (rule above), and they stay on the scoreboard.
+  skipped (rule above), and they stay on the scoreboard. The room tells the game a departure was a kick
+  through `onPresence`'s new `reason` argument (§4 Kick reason).
 
 ### Host Skip
 
 The platform `skip` command:
 - **During Play, Reveal or Pick:** the round is skipped. No points, bets are void, played hand cards go
-  back to their owners' hands, and spent write-ins are refunded. It counts toward the game length, and
-  nothing more is revealed than "Round skipped": no authors, no bets, no unrevealed answers.
-- **During Score:** the Score ends early and its points stand.
+  back to their owners' hands, and spent write-ins are refunded. It counts toward the game length. The
+  "Round skipped" notice shows and nothing more is revealed: no authors, no bets, no unrevealed answers.
+- **During Score or a notice:** it ends early, and Score's points stand.
 
 ### End
 
@@ -212,7 +227,8 @@ Answer 1.
   updatedAt}`), plus a small index of metadata. A full deck is at most ~800 KB as UTF-16, under the 2 MB
   value limit.
 - **Library caps:** at most 100 decks, at most **30,000 cards** and at most **6 MB of card text** in the
-  whole library; deck names unique ignoring case. A create or replace that would break a cap is refused
+  whole library, counted as UTF-8 bytes of the cleaned card text (the same unit as the 512 KB file
+  limit); deck names unique ignoring case. A create or replace that would break a cap is refused
   with `409`. The caps keep a Start with every deck chosen well inside the Workers RPC limit (32 MiB) and
   memory limit (128 MB).
 - **Ids:** random, made by the server on create.
@@ -299,7 +315,10 @@ The rules stay pure: content arrives as data, like `seed` and `now`. Doodle Dash
 ### Start flow for a game with content
 
 `RoomCore` stays free of Cloudflare APIs. `CoreDeps` gains `loadContent(req: ContentRequest):
-Promise<GameContent>`; the adapter (`room.ts`) implements it as the `DeckLibrary` RPC with a 5 s timeout.
+Promise<GameContent>` and `now(): number`. The adapter (`room.ts`) implements them as the `DeckLibrary`
+RPC raced against a 5 s timeout, and `Date.now`; tests pass fakes. `pending` reads `now()` after the
+wait and uses that time for the re-check, `setup` and the broadcast, so deadlines and client clocks
+aren't skewed by the wait.
 
 1. The host sends `start`. The core checks what it checks today (lobby phase, host, enough players). If
    a start is already in flight, the new one is ignored.
@@ -325,6 +344,12 @@ Promise<GameContent>`; the adapter (`room.ts`) implements it as the `DeckLibrary
 - **The in-flight flag** lives in memory. The room can't hibernate mid-wait, because the 5 s timeout
   timer keeps it awake.
 
+### Kick reason
+
+`onPresence(state, playerId, connected, now)` gains an optional fifth argument, `reason?: "kicked"`.
+room-core's kick case passes it; disconnects don't. Doodle Dash ignores it. Fill Me In uses it to skip a
+kicked judge's rounds at once (§2 Judge offline).
+
 ### Saving the game's cards
 
 The kept cards (§2 Cards) go in the game state, but `splitSave` moves them into parts of at most 500
@@ -335,8 +360,9 @@ with the scores as they stand.
 
 ### Platform UI changes
 
-- **`ClientGame.LobbySummary`** (optional component): rendered on the non-host waiting card under the
-  game's name, so Fill Me In can list the chosen decks. Doodle Dash doesn't provide one.
+- **`ClientGame.LobbySummary`** (optional component, props `{ settings: unknown }` as the player
+  receives them): rendered on the non-host waiting card under the game's name, so Fill Me In can list
+  the chosen decks. Doodle Dash doesn't provide one.
 - **Host Start state:** `HostPanel` shows "Starting…" after Start is pressed, until the phase changes, an
   error arrives, or 8 s pass. A `CANT_START` or `NOT_ENOUGH_PLAYERS` error stays visible to the host until
   their next Start press or a phase change, instead of being cleared by the next room message.
@@ -350,10 +376,11 @@ with the scores as they stand.
   and a `v2` migration with `new_sqlite_classes: ["DeckLibrary"]`.
 - `party/src/env.ts`: the `DeckLibrary` namespace and `DECKS_EDIT_KEY?: string`.
 - `playwright.config.ts`: the e2e server gets a fixed test key (`wrangler dev --var
-  DECKS_EDIT_KEY:<test key>`), so e2e can create decks through the API. CI needs no secret.
+  DECKS_EDIT_KEY:<test key>`), so e2e can create decks through the API. CI needs no secret. The config
+  keeps `launchOptions: { chromiumSandbox: true }`, and Playwright only ever targets localhost.
 - `party/vitest.workers.config.ts`: the workers pool binds the test key through `miniflare.bindings`.
-  The fail-closed cases (no secret, short secret) are tested in plain Vitest against a pure
-  `authorize(env, req, now)` helper.
+  The fail-closed cases (no secret, short secret) are tested in plain Vitest against an
+  `authorize(env, req, now, failures)` helper, where `failures` is the per-IP counter store passed in.
 - New workspace package `games/fill-me-in` with its own `package.json` and `tsconfig.json`, plus
   `@party/fill-me-in` dependencies in `apps/web` and `party` and the matching lockfile update.
 - **Local dev:** `pnpm dev` needs a git-ignored `party/.dev.vars` containing `DECKS_EDIT_KEY` before
@@ -401,8 +428,9 @@ with the scores as they stand.
 
 Anything out of turn or invalid is refused with a short `rejected` reason and logged (platform rule).
 
-**Write-in text:** control and format characters are removed with `CONTROL_OR_FORMAT_EXCEPT_EMOJI`
-(which keeps emoji joiners), whitespace runs collapse to one space, and the text is trimmed. The result
+**Write-in text:** whitespace runs (newlines and tabs included) collapse to one space first, then
+control and format characters are removed with `CONTROL_OR_FORMAT_EXCEPT_EMOJI` (which keeps emoji
+joiners), and the text is trimmed. Deck names and cards are cleaned the same way, in the same order. The result
 must be 1–80 code points, or the whole play is refused. React escapes it on render.
 
 ### Answer ids
@@ -449,8 +477,11 @@ Everything a reconnecting phone needs is in its view, so the game needs no `sync
     3-player games;
   - crowd pick, including ties and no bets;
   - scoring and the small-round cases;
-  - pausing below 3 connected and resuming;
-  - judge offline before and during the round; kicked players;
+  - pausing below 3 connected and resuming, and ending instead of pausing when nothing playable is left;
+  - judge offline before and during the round: a judge long gone still leaves the last answer 8 s of
+    betting, and the view's Pick deadline follows the crowd-pick time;
+  - kicked players, through the kick reason;
+  - notices: 3 s, host Skip ends them early, and the pause check runs after them;
   - host Skip in each phase (refunds, nothing revealed, points kept during Score);
   - timer catch-up in `onAction` (a pick at deadline + 1 ms becomes a crowd pick);
   - answer ids (same for every viewer, not in seat or submission order);
@@ -464,16 +495,20 @@ Everything a reconnecting phone needs is in its view, so the game needs no `sync
 - **Key check (Vitest):** `authorize` with no secret, a short secret, missing, wrong and correct keys,
   and the 429 lockout ordering (a correct key during lockout still gets 429).
 - **Room start flow (Vitest, `room-core.test.ts`):** a fake `loadContent` whose promise the test
-  resolves. Cover settings, game, host or player changes while waiting; a double Start; a `check`
-  refusal; a load failure; and that `check` and `setup` get the re-read player list.
+  resolves, and a fake `now()`. Cover settings, game, host or player changes while waiting; a double
+  Start; a `check` refusal; a load failure; that `check` and `setup` get the re-read player list; that
+  `setup` and the broadcast use the post-wait time; and that a kick passes `reason: "kicked"` to
+  `onPresence` while a disconnect doesn't.
 - **Library and room (Vitest + workers pool):** create, replace, download and delete with the key; every
   error status; the library caps; a library at the caps loads within the 5 s timeout; the room's start
   happy path, a deck deleted after it was picked, and a library failure; saving and restoring card parts
   across hibernation.
 - **End to end (Playwright; Chromium in CI, WebKit locally):**
-  - create a placeholder deck through the API with the test key, using a unique name per run;
+  - create a placeholder deck through the API with the test key, using a unique name per run, and
+    delete it at the end (local `.wrangler` state persists between runs);
   - one screen plus **four** phones play a full 1-turn game through to the podium, including a write-in
-    and bets, and the scores update;
+    and bets, and the scores update. This test sets a longer timeout with `test.setTimeout` in the
+    spec file (no config change);
   - a phone reloaded mid-reveal keeps its hand, write-ins left, "yours" marker and bet;
   - a phones-only round;
   - the `/decks` page adds, replaces, downloads and deletes a deck.
@@ -486,8 +521,8 @@ One spec, planned in three milestones that each end green:
 
 1. **Decks:** the shared parser and formatter, the text-filter move, `DeckLibrary`, the HTTP API, and
    the `/decks` page.
-2. **Platform:** the content hook, the async Start flow, `CANT_START`, `LobbySummary` and the host
-   Start state.
+2. **Platform:** the content hook, the async Start flow (with `loadContent` and `now` in `CoreDeps`),
+   `CANT_START`, the kick reason, `LobbySummary` and the host Start state.
 3. **Game:** the Fill Me In rules, views and settings form, registered in the web app and the Worker.
 
 ## 10. Future work
