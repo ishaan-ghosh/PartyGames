@@ -106,7 +106,7 @@ permissions, teams, saving game history.
 ### Pausing
 
 If fewer than **3 seated players** are connected when a round would start, the game **pauses**: no
-timers run, and every device shows "Waiting for players…". It resumes with the next round as soon as 3
+game timers run except the end check below, and every device shows "Waiting for players…". It resumes with the next round as soon as 3
 are connected. The host can still End the game while paused (Skip does nothing then). The check runs
 only between rounds; a drop mid-round never freezes it.
 
