@@ -5,7 +5,12 @@ export default defineConfig({
   timeout: 90_000,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  use: { baseURL: "http://localhost:8787", trace: "retain-on-failure" },
+  use: {
+    baseURL: "http://localhost:8787",
+    trace: "retain-on-failure",
+    // Playwright turns Chromium's sandbox off unless asked; keep it on.
+    launchOptions: { chromiumSandbox: true },
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     // Production-like: built web app served by the real Worker + Durable Objects.
