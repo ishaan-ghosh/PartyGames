@@ -111,7 +111,9 @@ are connected. The host can still End the game while paused (Skip does nothing t
 only between rounds; a drop mid-round never freezes it.
 
 If the game would pause but every remaining round's judge was kicked or has been offline for 10 s or
-more, nothing playable is left, so the **game ends** instead of pausing.
+more, nothing playable is left, so the **game ends** instead of pausing. While paused, this end check
+runs again on every presence change and when an offline remaining judge reaches 10 s offline; that is
+the only timer a paused game keeps.
 
 ### Notices
 
@@ -124,7 +126,8 @@ pause check runs after it, before the next round.
 - **Before their round:** if the judge was kicked, or has been offline for 10 s or more, when their round
   would start, their turn is **skipped**: the "Round skipped" notice shows (§2 Notices), the round counts
   toward the game length, and then the next round starts (the pause check runs again first). A judge
-  offline for less than 10 s at that moment falls under the next rule instead.
+  who wasn't kicked and has been offline for less than 10 s at that moment falls under the next rule
+  instead.
 - **During their round:** play continues as normal, and answers auto-reveal every 8 s. If the judge is
   offline after the last reveal, the crowd pick happens at the **later** of (last reveal + 8 s) and
   (judge's drop + 10 s), and never after the pick deadline. So the last answer always gets at least 8 s
@@ -376,8 +379,12 @@ with the scores as they stand.
   and a `v2` migration with `new_sqlite_classes: ["DeckLibrary"]`.
 - `party/src/env.ts`: the `DeckLibrary` namespace and `DECKS_EDIT_KEY?: string`.
 - `playwright.config.ts`: the e2e server gets a fixed test key (`wrangler dev --var
-  DECKS_EDIT_KEY:<test key>`), so e2e can create decks through the API. CI needs no secret. The config
-  keeps `launchOptions: { chromiumSandbox: true }`, and Playwright only ever targets localhost.
+  DECKS_EDIT_KEY:<test key>`), so e2e can create decks through the API. CI needs no secret.
+- **Chromium sandbox:** `use.launchOptions: { chromiumSandbox: true }` (owner-approved 2026-11-04,
+  commit ea5932e on `feat/v1`, not yet on main) must be on the implementation branch's base, and stays.
+  Playwright only ever targets localhost. If Ubuntu CI runners block the sandbox ("No usable
+  sandbox!"), CI needs a step such as `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`
+  before e2e: a `ci.yml` change to approve then. One CI run settles it.
 - `party/vitest.workers.config.ts`: the workers pool binds the test key through `miniflare.bindings`.
   The fail-closed cases (no secret, short secret) are tested in plain Vitest against an
   `authorize(env, req, now, failures)` helper, where `failures` is the per-IP counter store passed in.
@@ -430,8 +437,9 @@ Anything out of turn or invalid is refused with a short `rejected` reason and lo
 
 **Write-in text:** whitespace runs (newlines and tabs included) collapse to one space first, then
 control and format characters are removed with `CONTROL_OR_FORMAT_EXCEPT_EMOJI` (which keeps emoji
-joiners), and the text is trimmed. Deck names and cards are cleaned the same way, in the same order. The result
-must be 1–80 code points, or the whole play is refused. React escapes it on render.
+joiners), and the text is trimmed. The result must be 1–80 code points, or the whole play is refused.
+React escapes it on render. Deck names and cards are cleaned the same way, in the same order, with their
+own length limits (§3).
 
 ### Answer ids
 
@@ -477,7 +485,8 @@ Everything a reconnecting phone needs is in its view, so the game needs no `sync
     3-player games;
   - crowd pick, including ties and no bets;
   - scoring and the small-round cases;
-  - pausing below 3 connected and resuming, and ending instead of pausing when nothing playable is left;
+  - pausing below 3 connected and resuming, and ending instead of pausing when nothing playable is left,
+    including when the last offline judge passes 10 s while the game is already paused;
   - judge offline before and during the round: a judge long gone still leaves the last answer 8 s of
     betting, and the view's Pick deadline follows the crowd-pick time;
   - kicked players, through the kick reason;
