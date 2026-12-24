@@ -1,7 +1,7 @@
 import { Rng, cleanText, codePoints, type ActionResult, type PlayerInfo, type Seed } from "@party/shared";
 import { categoryPool } from "./categories";
 import {
-  ANSWER_BURN, ANSWER_MAX, AWAY_MS, BONUS_ANSWERS, MIN_CONNECTED, PODIUM_MS, POP_MS, READY_MS, SPIKE_POINTS, VOTE_MS,
+  ANSWER_BURN, ANSWER_MAX, AWAY_MS, BONUS_ANSWERS, MAX_ANSWERS, MIN_CONNECTED, PODIUM_MS, POP_MS, READY_MS, SPIKE_POINTS, VOTE_MS,
 } from "./constants";
 import { lightFuse, setLeft } from "./fuse";
 import { sameAnswer } from "./match";
@@ -108,13 +108,17 @@ function pop(s: PuffState, now: number): void {
 
 // ── answers ──────────────────────────────────────────────────────────────
 
+/** A letter, number, mark or emoji, but not the letters and symbols that are drawn as nothing. */
+const VISIBLE = /(?![\u115f\u1160\u2800\u3164\uffa0])[\p{L}\p{N}\p{P}\p{S}]/u;
+
 export function onAnswer(s: PuffState, playerId: string, raw: string, now: number): ActionResult<PuffState> {
   const refuse = (rejected: string): ActionResult<PuffState> => ({ state: s, quiet: true, rejected });
   if (s.phase !== "puffing" || !s.fuse) return refuse("wrong_phase");
   if (playerId !== s.holderId) return refuse("not_your_turn");
   const text = cleanText(raw);
-  if (text === "") return refuse("empty");
+  if (!VISIBLE.test(text)) return refuse("empty");
   if (codePoints(text) > ANSWER_MAX) return refuse("too_long");
+  if (s.answers.length >= MAX_ANSWERS) return refuse("too_many");
   const said = s.answers.find((a) => sameAnswer(a.text, text));
   if (said) {
     // Not quiet: the player's own view now says why.

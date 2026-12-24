@@ -20,11 +20,20 @@ export function lightFuse(rng: Rng, speed: Speed, now: number): Fuse {
 }
 
 /**
- * Changes the time left to `left` ms. The stages still to come keep their shares of it, so a shorter
- * or longer fuse never makes the stages say more about the pop than they did.
+ * Changes the time left to `left` ms. The stages still to come keep their shares of it. Only for changes
+ * by a known factor (an answer's burn), or a watched stage would say how much time there was.
  */
 export function setLeft(fuse: Fuse, stage: number, now: number, left: number): void {
   const factor = left / Math.max(1, fuse.popAt - now);
   fuse.marks = fuse.marks.map((m, i) => (i < stage ? m : now + Math.round((m - now) * factor)));
   fuse.popAt = now + Math.round(left);
+}
+
+/**
+ * Adds `ms` before the pop and before every stage still to come. Everyone knows a deep cut's 4 s, so the
+ * shift tells them nothing. Stretching the stages in proportion instead would give away the time left.
+ */
+export function addTime(fuse: Fuse, stage: number, ms: number): void {
+  fuse.marks = fuse.marks.map((m, i) => (i < stage ? m : m + ms));
+  fuse.popAt += ms;
 }

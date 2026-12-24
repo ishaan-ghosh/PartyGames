@@ -83,12 +83,11 @@
 /* ---- Small: phones like the iPhone SE ---- */
 .pu-ph[data-size="small"] { gap: var(--space-2); }
 .pu-ph[data-size="small"] .pu-ph-cat { font-size: 1.45rem; }
-.pu-ph[data-size="small"] .pu-ph-puffer { min-height: 84px; }
-.pu-ph[data-size="small"] .pu-ph-puffer ~ .pu-ph-votes .pu-vote:not(.pu-vote-big) { display: none; }
+.pu-ph[data-size="small"] .pu-ph-puffer { min-height: 56px; }
 
 /* ---- Tight: the keyboard is up. Only what a turn needs. ---- */
 .pu-ph[data-size="tight"] { gap: var(--space-2); padding-top: max(var(--space-2), env(safe-area-inset-top)); }
-.pu-ph[data-size="tight"] :is(.pu-ph-top, .pu-vote:not(.pu-vote-big)) { display: none; }
+.pu-ph[data-size="tight"] .pu-ph-top { display: none; }
 .pu-ph[data-size="tight"] .pu-ph-cat { font-size: 1.25rem; }
 .pu-ph[data-size="tight"] .pu-ph-title { font-size: 1.6rem; }
 .pu-ph[data-size="tight"] :is(.pu-ph-head, .pu-ph-pop) { gap: 2px; }
@@ -97,10 +96,17 @@
 .pu-ph[data-size="tight"] .pu-ph-holder { font-size: 1.05rem; line-height: inherit; }
 .pu-ph[data-size="tight"] .pu-ph-form input, .pu-ph[data-size="tight"] .pu-ph-form .btn { min-height: 48px; }
 .pu-ph[data-size="tight"] .pu-ph-note { font-size: 0.9rem; }
-/* One row: the answer, then its buttons. */
-.pu-ph[data-size="tight"] .pu-vote-big { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; padding: 6px; }
-.pu-ph[data-size="tight"] .pu-vote-big .pu-vote-what { grid-column: auto; text-align: left; font-size: 1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.pu-ph[data-size="tight"] .pu-vote-big .pu-vote-btn { min-height: 48px; font-size: 1.1rem; }
 /* The puffer moves into the corner beside the category. */
 .pu-ph[data-size="tight"] .pu-ph-puffer { position: absolute; left: var(--space-3); top: var(--space-1); width: 68px; height: 68px; min-height: 0; }
 .pu-ph[data-size="tight"] .pu-ph-puffer ~ :is(.pu-ph-head, .pu-ph-pop) { padding-left: 76px; min-height: 62px; align-content: center; }
+
+/*
+ * Votes with little room (the keyboard is up, or a small phone also shows the puffer): one row each, the
+ * answer and then its buttons. Both stay, because an answer can be voted on for 5 s and the next one
+ * often lands sooner. The list of what was said gives way instead.
+ */
+.pu-ph:is([data-size="tight"], [data-size="small"]:has(.pu-ph-puffer)) .pu-ph-votes { gap: 6px; }
+.pu-ph:is([data-size="tight"], [data-size="small"]:has(.pu-ph-puffer)) .pu-vote { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; padding: 0 6px; }
+.pu-ph:is([data-size="tight"], [data-size="small"]:has(.pu-ph-puffer)) .pu-vote-big { padding: 4px 6px; border-radius: var(--radius); }
+.pu-ph:is([data-size="tight"], [data-size="small"]:has(.pu-ph-puffer)) .pu-vote-what { grid-column: auto; text-align: left; font-size: 1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pu-ph:is([data-size="tight"], [data-size="small"]:has(.pu-ph-puffer)) .pu-vote-btn { min-height: 48px; font-size: 1.1rem; }

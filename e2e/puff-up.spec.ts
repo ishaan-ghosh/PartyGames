@@ -46,6 +46,9 @@ async function vote(p: Page, answer: string, button: "vote-nope" | "vote-nice", 
   }).toPass({ intervals: [100], timeout: 4_000 });
 }
 
+/** As long as a category can be. */
+const CATEGORY = "Name something in our kitchen that nobody has used since May";
+
 /** The page never scrolls during play. */
 async function expectNoPageScroll(p: Page) {
   const size = await p.evaluate(() => ({ scroll: document.documentElement.scrollHeight, view: window.innerHeight }));
@@ -148,14 +151,17 @@ test("phones only: two small phones play the host's own category, and one nope i
 
   // The only category left is the host's own, once every pack is off.
   await choosePuffUp(host);
-  await host.getByTestId("custom-categories").fill("Name something in our kitchen");
-  await host.getByTestId("custom-categories").blur();
+  // Straight from typing to another setting: that one tap must keep both.
+  await host.getByTestId("custom-categories").fill(CATEGORY);
+  await host.getByTestId("fuse-chill").click();
+  await expect(host.getByTestId("fuse-chill")).toHaveAttribute("aria-checked", "true");
+  await expect(host.getByTestId("custom-categories")).toHaveValue(CATEGORY);
   for (const pack of ["pack-everyday", "pack-silly", "pack-brainy"]) {
     await host.getByTestId(pack).click();
     await expect(host.getByTestId(pack)).toHaveAttribute("aria-pressed", "false");
   }
   await host.getByTestId("start-game").click();
-  for (const p of [host, guest]) await expect(p.getByTestId("phone-category")).toHaveText("Name something in our kitchen");
+  for (const p of [host, guest]) await expect(p.getByTestId("phone-category")).toHaveText(CATEGORY);
 
   await expect(phoneRoot(host)).toHaveAttribute("data-phase", "puffing", { timeout: 10_000 });
   await expect(host.getByTestId("phone-puffer")).toHaveAttribute("data-stage", "0");
@@ -175,6 +181,18 @@ test("phones only: two small phones play the host's own category, and one nope i
   await expect(phoneRoot(a)).toHaveAttribute("data-turn", "mine");
   await expect(a.getByTestId("my-score")).toHaveText("0");
   await expect(a.locator('[data-testid="phone-answer"][data-struck="true"]')).toHaveCount(1);
+
+  // The smallest screens, with the longest words: both open answers can be voted on, clear of the host's
+  // buttons and the keyboard. (Two answers in a row are only open together if they come fast.)
+  await sayWithoutTapping(a, "W".repeat(40));
+  await sayWithoutTapping(b, "Tea towel");
+  await sayWithoutTapping(a, "Another answer that is forty letters lon");
+  await expect(b.getByTestId("vote-row")).toHaveCount(2);
+  for (const size of [{ width: 375, height: 553 }, { width: 375, height: 340 }]) {
+    await b.setViewportSize(size);
+    await expect(phoneRoot(b)).toHaveAttribute("data-size", size.height < 480 ? "tight" : "small");
+    for (const button of await b.getByTestId("vote-row").getByRole("button").all()) await button.click({ trial: true, timeout: 1_000 });
+  }
 
   // Host Skip throws the round out without a pop.
   await host.getByTestId("host-skip").click();

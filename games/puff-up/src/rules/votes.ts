@@ -1,6 +1,6 @@
 import type { ActionResult } from "@party/shared";
-import { DEEP_CUT_MS, MAX_SEND_BACKS, MIN_NICE } from "./constants";
-import { setLeft } from "./fuse";
+import { DEEP_CUT_MS, MAX_BREATHS, MAX_SEND_BACKS, MIN_NICE } from "./constants";
+import { addTime } from "./fuse";
 import { award, isSeated, turnTo } from "./turns";
 import type { Answer, PuffState, Vote } from "./types";
 
@@ -45,7 +45,8 @@ export function settle(s: PuffState, a: Answer, now: number): void {
   } else if (!a.deep && t.nice >= t.needNice) {
     a.deep = true;
     award(s, a.playerId, 1);
-    if (s.fuse) setLeft(s.fuse, s.stage, now, s.fuse.popAt - now + DEEP_CUT_MS);
+    // Struck answers keep `deep`, so their extra time still counts here.
+    if (s.fuse && s.answers.filter((x) => x.deep).length <= MAX_BREATHS) addTime(s.fuse, s.stage, DEEP_CUT_MS);
   }
 }
 

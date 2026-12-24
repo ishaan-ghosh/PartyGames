@@ -6,9 +6,18 @@ import { settle } from "./votes";
 /**
  * A seated player connected, disconnected or was kicked (reason "kicked": offline for good, and out of
  * the order). Late joiners are ignored. Votes are recounted, since they are shares of who is connected.
+ * "restored" means the room restarted and is dropping everyone, one call each.
  */
-export function onPresence(s: PuffState, playerId: string, connected: boolean, now: number, reason?: "kicked"): PuffState {
+export function onPresence(s: PuffState, playerId: string, connected: boolean, now: number, reason?: "kicked" | "restored"): PuffState {
   if (!(playerId in s.connected) || s.kicked.includes(playerId)) return s;
+  if (reason === "restored") {
+    // No timers and no recount until everyone is marked gone: halfway through, a lone nope would be a
+    // majority, and an overdue pop would spike someone who isn't there. The open votes are lost.
+    s.connected[playerId] = false;
+    s.offlineSince[playerId] ??= now;
+    for (const a of s.answers) a.open = false;
+    return s;
+  }
   // The room doesn't run due timers first. Without this, someone who returns after the pop (but before
   // its alarm ran) would be spiked for a pop they weren't there for.
   onTimer(s, now);

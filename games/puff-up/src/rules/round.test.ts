@@ -70,6 +70,21 @@ describe("answers", () => {
     expect(s.holderId).toBe("p2");
   });
 
+  it("need something to see", () => {
+    const s = puffing();
+    for (const blank of ["\u200d", "\ufe0f", "\u3164", "\u2800", "\u034f", "\u115f", "\u3164 \u3164"]) {
+      expect(onAnswer(s, "p1", blank, T1).rejected, JSON.stringify(blank)).toBe("empty");
+    }
+    for (const fine of ["7", "🐟", "?!", "é"]) expect(onAnswer(puffing(), "p1", fine, T1).rejected, fine).toBeUndefined();
+  });
+
+  it("stop at 200 a round, so quick fingers can't keep a round going for ever", () => {
+    const s = puffing({ left: 10_000 });
+    const name = (n: number) => `${"abcdefghijklmnopqrst"[Math.floor(n / 20)]}${"abcdefghijklmnopqrst"[n % 20]}`;
+    for (let i = 0; i < 200; i++) say(s, name(i), T1 + i);
+    expect(onAnswer(s, s.holderId!, "zz", T1 + 300)).toMatchObject({ rejected: "too_many", quiet: true });
+  });
+
   it("are refused if already said, and the refusal is remembered for that player's phone", () => {
     const s = puffing();
     say(s, "a cat", T1 + 1_000);

@@ -3,6 +3,7 @@ import { AWAY_MS, MIN_LEFT_MS, READY_MS } from "./constants";
 import { onPresence } from "./presence";
 import { nextTimerAt, onAnswer, onSkip, onTimer } from "./round";
 import { burnOut, puffing, say, setFuse, start, T0, T1, vote } from "./testkit";
+import type { PuffState } from "./types";
 
 describe("the player it faces goes offline", () => {
   it("the puffer moves on after 3 s, to the next connected player", () => {
@@ -198,6 +199,28 @@ describe("pausing", () => {
     expect(s.phase).toBe("paused");
     onPresence(s, "p2", false, T1 + 200_000, "kicked");
     expect(s.phase).toBe("podium");
+  });
+});
+
+describe("a restart that drops everyone", () => {
+  const dropAll = (s: PuffState, now: number) => s.players.forEach((p) => onPresence(s, p.id, false, now, "restored"));
+
+  it("strikes nothing: votes still open are closed, and the answers stand", () => {
+    const s = say(puffing({ n: 5 }), "cat", T1);
+    vote(s, ["p2"], "nope", T1 + 100);
+    dropAll(s, T1 + 1_000);
+    for (const id of ["p2", "p3", "p1"]) onPresence(s, id, true, T1 + 2_000);
+    expect(s.answers[0]).toMatchObject({ struck: false, open: false });
+    expect(s.scores.p1).toBe(1);
+  });
+
+  it("spikes nobody for a pop that came due while the room was down", () => {
+    const s = puffing({ left: 10_000 });
+    s.scores.p1 = 5;
+    dropAll(s, T1 + 60_000);
+    onPresence(s, "p1", true, T1 + 63_000);
+    expect(s).toMatchObject({ phase: "pop", spikedId: null });
+    expect(s.scores.p1).toBe(5);
   });
 });
 

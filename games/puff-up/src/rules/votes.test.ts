@@ -124,6 +124,32 @@ describe("a deep cut", () => {
     expect(s.fuse!.popAt).toBe(popAt + 4_000);
   });
 
+  it("moves every stage to come by the same 4 s, so the shift says nothing about the time left", () => {
+    for (const left of [12_000, 50_000]) {
+      const s = said(4, left);
+      const at = s.fuse!.marks[0]!;
+      onTimer(s, at);
+      say(s, "dog", at); // p2
+      const { popAt, marks } = structuredClone(s.fuse!);
+      vote(s, ["p1", "p3"], "nice", at + 10);
+      expect(s.fuse).toEqual({ popAt: popAt + 4_000, marks: marks.map((m, i) => (i === 0 ? m : m + 4_000)) });
+    }
+  });
+
+  it("adds time three times a round at most, so a table that likes everything still gets its pop", () => {
+    const s = puffing({ n: 4 });
+    const extra: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const by = s.holderId!;
+      say(s, `answer number ${"abcde"[i]}`, T1 + i * 10);
+      const { popAt } = s.fuse!;
+      vote(s, s.players.map((p) => p.id).filter((id) => id !== by).slice(0, 2), "nice", T1 + i * 10 + 5);
+      expect(s.answers.at(-1)!.deep).toBe(true);
+      extra.push(s.fuse!.popAt - popAt);
+    }
+    expect(extra).toEqual([4_000, 4_000, 4_000, 0, 0]);
+  });
+
   it("doesn't lower the stage", () => {
     const s = said(4, 10_000);
     onTimer(s, T1 + 4_500);

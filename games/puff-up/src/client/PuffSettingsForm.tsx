@@ -17,7 +17,9 @@ const splitLines = (text: string): string[] => text.split("\n").map((x) => x.tri
  * only gets their count (everyone can read the TV), so there they can be added or cleared but not shown.
  */
 export function PuffSettingsForm({ settings, onChange, disabled }: SettingsFormProps<Settings>) {
-  const set = (patch: Patch) => onChange({ ...settings, ...patch } as Settings);
+  // Only what changed: the room keeps the rest. One tap can send twice (leaving the text field sends its
+  // lines, then the button its setting), and the second must not carry the settings from before the first.
+  const set = (patch: Patch) => onChange(patch as Settings);
   const custom = "customCategories" in settings ? settings.customCategories : null;
   const count = custom ? custom.length : (settings as PublicPuffSettings).customCategoryCount;
   const togglePack = (pack: Pack) => set({ packs: PACKS.filter((x) => (x === pack) !== settings.packs.includes(x)) });

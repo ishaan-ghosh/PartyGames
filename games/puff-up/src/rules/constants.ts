@@ -10,6 +10,8 @@ export const MAX_CUSTOM = 40;
 /** Code points, like ANSWER_MAX. */
 export const CUSTOM_MAX = 60;
 export const ANSWER_MAX = 40;
+/** Answers in a round. No real round gets near it; it stops two scripts from passing the puffer for ever. */
+export const MAX_ANSWERS = 200;
 
 export const READY_MS = 4_000;
 export const POP_MS = 5_000;
@@ -32,6 +34,8 @@ export const ANSWER_BURN = 0.97;
 /** Whoever the puffer turns to always has at least this long. */
 export const MIN_LEFT_MS = 1_500;
 export const DEEP_CUT_MS = 4_000;
+/** Deep cuts that add time in a round. More still score, or a table that likes everything would never see a pop. */
+export const MAX_BREATHS = 3;
 /** Where stages 1–3 begin, as shares of the fuse. Each moves by up to STAGE_JITTER either way. */
 export const STAGE_SHARES = [0.2, 0.4, 0.6] as const;
 export const STAGE_JITTER = 0.08;

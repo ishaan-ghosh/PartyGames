@@ -48,7 +48,8 @@ Each answer can be voted on by everyone but its author until 5 s after it lands,
   taken back, and the puffer swings back to its author. An answer struck out can't be given again this
   round. A player can be sent back at most twice a round, so a group can't pin someone down.
 - **Nice!:** when at least half of them (and at least 2) say nice, it's a **deep cut**: +1 more, and the
-  puffer breathes out, adding 4 s to its fuse. Once per answer.
+  puffer breathes out, adding 4 s to its fuse. Once per answer. Only a round's first three deep cuts add
+  time, so a table that likes everything still gets its pop.
 
 With 2 players, one nope is enough and there is no deep cut.
 
@@ -68,6 +69,7 @@ After the last pop, a 10 s podium. Highest score wins; equal scores share a plac
 
 - If the player it faces goes offline, the puffer moves on after 3 s. Nobody is spiked while offline: a pop in that window hits nobody.
 - Kicked players leave the order. Late joiners watch.
+- If the room itself restarts, answers whose votes were still open stand, and a pop that came due meanwhile hits nobody.
 - Fewer than 2 seated players connected at the start of a round: the game pauses until 2 are back.
 - Host Skip: during Ready or Puffing, throws the category out without a pop (it doesn't count toward the total); during Pop or the podium, moves on.
 - `onAction` catches up on due timers first, so an answer sent after the pop can't count.

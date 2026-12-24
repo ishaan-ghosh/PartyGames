@@ -27,7 +27,8 @@ function singulars(w: string): string[] {
 }
 
 function isTypo(a: string, b: string): boolean {
-  return Math.min(a.length, b.length) >= TYPO_MIN && LETTERS_ONLY.test(a) && LETTERS_ONLY.test(b) && levenshtein(a, b) === 1;
+  // The lengths first: comparing letter by letter is slow on the long text some characters expand to.
+  return Math.min(a.length, b.length) >= TYPO_MIN && Math.abs(a.length - b.length) <= 1 && LETTERS_ONLY.test(a) && LETTERS_ONLY.test(b) && levenshtein(a, b) === 1;
 }
 
 function sameWord(a: string, b: string): boolean {
