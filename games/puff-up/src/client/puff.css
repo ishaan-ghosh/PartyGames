@@ -1,0 +1,113 @@
+/*
+ * Puff Up: the puffer, answers, podium and settings form. Phone and TV layouts live in phone.css and
+ * screen.css. The accent is the game's #f5b83d; the puffer's own colors avoid it, so it stands out on
+ * the phone's accent-colored turn screen.
+ */
+.pu-ph, .pu-sc, .pu-settings {
+  --pu-accent: #f5b83d;
+  --pu-accent-deep: #a8730c;
+  --pu-ink: #241700;
+}
+.pu-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.pu-avatar { display: inline-grid; place-items: center; flex: none; width: 1.7em; height: 1.7em; border-radius: 50%; font-style: normal; line-height: 1; }
+
+/* ---- The puffer ---- */
+.pu-puffer { display: block; width: 100%; height: 100%; overflow: visible; --l: #a8f0e6; --m: #45bfb4; --d: #1f8580; --f: #2fa39b; --s: #d9fff4; --sweat: 2.6s; --wobble: 3.2s; --tilt: 1.5deg; --flap: 1.1s; }
+.pu-puffer:is([data-mood="1"], [data-mood="happy"]) { --l: #b9e2ff; --m: #6d9df0; --d: #3a62c4; --f: #5383e0; --s: #e4f2ff; --wobble: 1.9s; --tilt: 2.2deg; --flap: 0.75s; }
+.pu-puffer[data-mood="2"] { --l: #e6c6ff; --m: #a772ea; --d: #6f3dba; --f: #8f56d8; --s: #f6e8ff; --wobble: 1.1s; --tilt: 3deg; --flap: 0.5s; }
+.pu-puffer[data-mood="3"] { --l: #ffc2dc; --m: #ee5f9b; --d: #b02a68; --f: #d94785; --s: #ffe6f0; --wobble: 0.6s; --tilt: 3.6deg; --flap: 0.32s; }
+.pu-puffer[data-mood="4"] { --l: #ffb1a1; --m: #f0453c; --d: #a81420; --f: #d62f33; --s: #ffe0d8; --wobble: 0.3s; --tilt: 4.4deg; --flap: 0.18s; }
+.pu-puffer[data-mood="spent"] { --l: #cfe6e2; --m: #8db9b4; --d: #587f7c; --f: #75a19d; --wobble: 4s; --tilt: 5deg; --flap: 2.4s; }
+.pu-ease { transition: transform 0.55s var(--ease-spring); }
+.pu-skin-light { stop-color: var(--l); }
+.pu-skin-mid { stop-color: var(--m); }
+.pu-skin-dark { stop-color: var(--d); }
+.pu-skin-light, .pu-skin-mid, .pu-skin-dark { transition: stop-color 0.5s; }
+.pu-fin { fill: var(--f); stroke: var(--d); stroke-width: 4; stroke-linejoin: round; transition: fill 0.5s, stroke 0.5s; }
+.pu-fin-line { fill: none; stroke: var(--d); stroke-width: 3; stroke-linecap: round; opacity: 0.7; }
+.pu-spike { fill: var(--s); stroke: var(--d); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pu-belly { fill: #fff6e6; opacity: 0.92; }
+.pu-belly-line { fill: none; stroke: #d9b98c; stroke-width: 4; stroke-linecap: round; opacity: 0.6; }
+.pu-spot { fill: var(--d); opacity: 0.45; }
+.pu-cheek { fill: #ff7f8f; opacity: 0.45; transition: rx 0.4s, ry 0.4s; }
+.pu-eye { fill: #fff; stroke: #22163a; stroke-width: 4; }
+.pu-pupil { fill: #22163a; }
+.pu-brow { fill: none; stroke: #22163a; stroke-width: 7; stroke-linecap: round; }
+.pu-line { fill: none; stroke: #22163a; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.pu-mouth { fill: #5a1030; stroke: #22163a; stroke-width: 5; stroke-linejoin: round; }
+.pu-puffer[data-mood="4"] .pu-mouth { fill: #fff; }
+.pu-teeth { fill: none; stroke: #22163a; stroke-width: 3; }
+.pu-sweat { fill: #bfeaff; stroke: #2f7fae; stroke-width: 2.5; animation: pu-drip 1.3s ease-in infinite; }
+.pu-sweat-2 { animation-delay: 0.55s; }
+.pu-plaster { fill: #ffd9b0; stroke: #a8703a; stroke-width: 2.5; }
+.pu-plaster-pad { fill: #f3b67e; }
+.pu-wobble { animation: pu-wobble var(--wobble) ease-in-out infinite; }
+.pu-flap { animation: pu-flap var(--flap) ease-in-out infinite alternate; }
+@keyframes pu-wobble {
+  0%, 100% { transform: rotate(calc(-1 * var(--tilt))) scale(1.012, 0.988); }
+  50% { transform: rotate(var(--tilt)) scale(0.988, 1.012); }
+}
+@keyframes pu-flap { from { transform: rotate(-14deg); } to { transform: rotate(20deg); } }
+@keyframes pu-drip { 0% { transform: translateY(-6px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(22px); opacity: 0; } }
+
+/* ---- The pop ---- */
+.pu-burst { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pu-burst-star { fill: #f0453c; animation: pu-star 0.75s ease-out both; }
+.pu-burst-core { fill: #ffd98a; animation-duration: 0.6s; }
+.pu-shard { fill: #ffe0d8; stroke: #a81420; stroke-width: 3; animation: pu-shard 0.8s cubic-bezier(0.1, 0.7, 0.3, 1) both; --far: -230px; }
+.pu-shard-far { --far: -330px; }
+@keyframes pu-star { 0% { transform: scale(0.5); opacity: 1; } 45% { transform: scale(1.45); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes pu-shard { from { transform: translateY(-110px); opacity: 1; } 60% { opacity: 1; } to { transform: translateY(var(--far)); opacity: 0; } }
+@keyframes pu-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* ---- Answers ---- */
+.pu-said-list { list-style: none; margin: 0; padding: 0; }
+.pu-said { position: relative; display: flex; align-items: center; gap: 0.5em; min-width: 0; padding: 0.35em 0.7em 0.35em 0.4em; border-radius: 1.4em; background: var(--bg-raised-2); font: 600 1em/1.2 var(--font-display); }
+.pu-said .pu-avatar { font-size: 0.85em; }
+.pu-said-text { min-width: 0; overflow-wrap: anywhere; }
+.pu-said[data-deep="true"] { box-shadow: inset 0 0 0 2px var(--pu-accent); }
+.pu-said[data-struck="true"] { background: #33141f; color: #ff9fb2; box-shadow: none; }
+.pu-said[data-struck="true"] .pu-said-text { text-decoration: line-through; text-decoration-thickness: 0.12em; }
+.pu-tag { flex: none; padding: 0.15em 0.6em; border-radius: 999px; font: 700 0.72em/1.3 var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; }
+.pu-tag-nope { background: #d62f50; color: #fff; }
+.pu-tag-deep { background: var(--pu-accent); color: var(--pu-ink); }
+.pu-tally { flex: none; color: var(--text-dim); font-size: 0.85em; }
+
+/* ---- Podium and pause ---- */
+.pu-podium { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5em; }
+.pu-place { display: flex; align-items: center; gap: 0.6em; min-width: 0; padding: 0.4em 0.9em 0.4em 0.6em; border-radius: var(--radius); background: var(--bg-raised-2); font: 600 1em/1.2 var(--font-display); animation: pu-rise 0.5s var(--ease-spring) backwards; }
+.pu-place[data-place="1"] { background: var(--pu-accent); color: var(--pu-ink); }
+.pu-place[data-me="true"] { outline: 3px solid var(--text); outline-offset: -3px; }
+.pu-place-rank { min-width: 1.6em; text-align: center; }
+.pu-place-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pu-place-score { font-weight: 700; font-size: 1.2em; }
+.pu-place:nth-child(2) { animation-delay: 0.08s; }
+.pu-place:nth-child(3) { animation-delay: 0.16s; }
+.pu-place:nth-child(n + 4) { animation-delay: 0.24s; }
+@keyframes pu-rise { from { transform: translateY(24px) scale(0.94); opacity: 0; } }
+.pu-paused { display: grid; justify-items: center; gap: 0.4em; padding: 1em 1.4em; border-radius: var(--radius-lg); background: #3d3510; color: var(--warn); text-align: center; }
+.pu-paused-title { font: 700 1.6em var(--font-display); }
+
+/* ---- Settings form: one column of full-width controls, on the TV and on a phone ---- */
+.pu-settings { display: grid; gap: var(--space-4); }
+.pu-field { display: grid; gap: var(--space-2); }
+.pu-field-label { font-weight: 600; color: var(--text-dim); }
+.pu-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); }
+.pu-options button, .pu-clear { min-height: 48px; padding: 0 var(--space-2); border: 2px solid var(--line); border-radius: var(--radius); background: var(--bg-sunken); color: var(--text-dim); font: 600 1rem var(--font-display); cursor: pointer; }
+.pu-options button[aria-checked="true"], .pu-options button[aria-pressed="true"] { border-color: var(--pu-accent); background: var(--pu-accent); color: var(--pu-ink); }
+.pu-options button:disabled, .pu-clear:disabled { cursor: not-allowed; }
+.pu-options button:disabled:not([aria-checked="true"], [aria-pressed="true"]), .pu-clear:disabled { opacity: 0.45; }
+.pu-options button:focus-visible, .pu-clear:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.pu-settings textarea { resize: vertical; }
+.pu-hint { font-weight: 400; font-size: 0.85rem; }
+.pu-clear { justify-self: start; padding: 0 var(--space-4); }
+
+/*
+ * Reduced motion: base.css already cuts every animation to nothing. The pop still has to be seen, so it
+ * gets a plain fade in its place.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .pu-burst .pu-shard { display: none; }
+  .pu-burst .pu-burst-star { animation: pu-fade-out 0.9s ease-in both !important; }
+  .pu-sweat { opacity: 1; }
+}
