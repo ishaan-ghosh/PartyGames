@@ -1,6 +1,7 @@
+import { Rng } from "@party/shared";
 import { describe, expect, it } from "vitest";
 import { FUSE_MS, LAST_STAGE_SHARE, SPEEDS, STAGE_JITTER, STAGE_SHARES } from "./constants";
-import { deriveSeed, lightFuse, setLeft } from "./fuse";
+import { lightFuse, setLeft } from "./fuse";
 import type { Fuse } from "./types";
 
 const NOW = 5_000_000;
@@ -9,7 +10,7 @@ const SEEDS = Array.from({ length: 300 }, (_, i) => i * 7919 + 1);
 describe("lightFuse", () => {
   it.each(SPEEDS)("stays in the %s range and uses all of it", (speed) => {
     const [min, max] = FUSE_MS[speed];
-    const lengths = SEEDS.map((seed) => lightFuse(seed, 1, speed, NOW).popAt - NOW);
+    const lengths = SEEDS.map((seed) => lightFuse(new Rng(seed), speed, NOW).popAt - NOW);
     expect(Math.min(...lengths)).toBeGreaterThanOrEqual(min);
     expect(Math.max(...lengths)).toBeLessThanOrEqual(max);
     const tenth = (max - min) / 10;
@@ -19,7 +20,7 @@ describe("lightFuse", () => {
 
   it("starts each stage near its share, in order, and the last one between 70 and 90%", () => {
     for (const seed of SEEDS) {
-      const { popAt, marks } = lightFuse(seed, 1, "normal", NOW);
+      const { popAt, marks } = lightFuse(new Rng(seed), "normal", NOW);
       const shares = marks.map((m) => (m - NOW) / (popAt - NOW));
       expect(shares).toHaveLength(4);
       STAGE_SHARES.forEach((share, i) => expect(Math.abs(shares[i]! - share)).toBeLessThanOrEqual(STAGE_JITTER + 1e-4));
@@ -30,16 +31,18 @@ describe("lightFuse", () => {
     }
   });
 
-  it("is the same for the same seed and round, and different for the next round", () => {
-    expect(lightFuse(9, 1, "normal", NOW)).toEqual(lightFuse(9, 1, "normal", NOW));
-    expect(lightFuse(9, 2, "normal", NOW)).not.toEqual(lightFuse(9, 1, "normal", NOW));
+  it("is the same for the same seed, and different for the next round", () => {
+    const rng = new Rng(9);
+    const first = lightFuse(rng, "normal", NOW);
+    expect(lightFuse(new Rng(9), "normal", NOW)).toEqual(first);
+    expect(lightFuse(rng, "normal", NOW)).not.toEqual(first);
   });
 
   // A client that knows these rules and notes when every stage began: which fuse lengths still fit?
   it("can't be read from the stage times: the earlier stages add nothing to what the last one says", () => {
     const [min, max] = FUSE_MS.normal;
     const doubts = SEEDS.map((seed) => {
-      const { marks } = lightFuse(seed, 1, "normal", NOW);
+      const { marks } = lightFuse(new Rng(seed), "normal", NOW);
       const fits = marks.map((m, i) => {
         const [a, b] = i < 3 ? [STAGE_SHARES[i]! - STAGE_JITTER, STAGE_SHARES[i]! + STAGE_JITTER] : LAST_STAGE_SHARE;
         return { from: (m - NOW) / b, to: (m - NOW) / a };
@@ -53,15 +56,6 @@ describe("lightFuse", () => {
     });
     // Seconds of doubt, with about 9 s to go on average.
     expect(doubts.reduce((a, b) => a + b, 0) / doubts.length).toBeGreaterThan(8_000);
-  });
-});
-
-describe("deriveSeed", () => {
-  it("gives unrelated 32-bit seeds for neighbouring inputs", () => {
-    const out = new Set<number>();
-    for (let seed = 0; seed < 40; seed++) for (let salt = 0; salt < 5; salt++) out.add(deriveSeed(seed, salt));
-    expect(out.size).toBe(200);
-    for (const n of out) expect(n | 0).toBe(n);
   });
 });
 

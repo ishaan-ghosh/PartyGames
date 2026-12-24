@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILD_MS, MOVE_MS, OFFER_MS, OFFLINE_MS, PODIUM_MS, ROLL_MS, STORM_MS } from "./constants";
+import { BUILD_MS, DROP_GRACE_MS, MOVE_MS, OFFER_MS, OFFLINE_MS, PODIUM_MS, ROLL_MS, STORM_MS } from "./constants";
 import { onPresence } from "./presence";
 import { land, moveOptions, nextTimerAt, onBuild, onBuy, onDone, onMove, onPass, onRoll, onSkip, onStorm, onTimer, posOf } from "./turn";
 import { logKinds, own, put, rigDice, roll, start } from "./testkit";
@@ -316,17 +316,29 @@ describe("host Skip", () => {
 });
 
 describe("an offline player on turn", () => {
-  it("gets 4 s per decision and the timeout choice", () => {
+  it("gets 10 s from the drop, then 4 s per decision and the timeout choice", () => {
     const s = rigDice(start(), 2, 5);
-    onPresence(s, "p1", false, 5_000);
-    expect(nextTimerAt(s)).toBe(5_000 + OFFLINE_MS);
-    onTimer(s, 9_000);
+    onPresence(s, "p1", false, 2_000);
+    expect(nextTimerAt(s)).toBe(2_000 + DROP_GRACE_MS);
+    onTimer(s, 12_000);
     expect(s.phase).toBe("move");
-    expect(nextTimerAt(s)).toBe(9_000 + OFFLINE_MS);
-    onTimer(s, 13_000);
+    expect(nextTimerAt(s)).toBe(12_000 + OFFLINE_MS);
+    onTimer(s, 16_000);
     expect(posOf(s, "p1")).toBe(7);
-    onTimer(s, 17_000);
+    onTimer(s, 20_000);
     expect(s).toMatchObject({ phase: "auction", lot: 7 });
+  });
+
+  it("still has the choice after a reconnect that took a few seconds, also right after a new decision began", () => {
+    const s = rigDice(start(), 2, 5);
+    onPresence(s, "p1", false, 2_000);
+    onPresence(s, "p1", true, 8_000);
+    expect(s.phase).toBe("roll");
+    const t = land(put(start(), "p1", 5), 3_000);
+    expect(t.phase).toBe("offer");
+    t.offlineSince.p1 = 2_500; // dropped just before landing
+    t.connected.p1 = false;
+    expect(nextTimerAt(t)).toBe(2_500 + DROP_GRACE_MS);
   });
 
   it("never waits longer than the normal timer, and gets it back on reconnecting", () => {

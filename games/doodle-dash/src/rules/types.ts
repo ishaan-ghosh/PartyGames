@@ -1,4 +1,4 @@
-import type { Avatar } from "@party/shared";
+import type { Avatar, Seed } from "@party/shared";
 
 export const PALETTE = [
   "#1a1a2e", "#ffffff", "#9ca3af", "#ef4444", "#f97316", "#facc15",
@@ -73,7 +73,7 @@ export type StrokeAction =
 export type DoodleAction = { t: "choose"; index: number } | { t: "guess"; text: string } | StrokeAction;
 
 export interface DoodleState {
-  seed: number;
+  seed: Seed;
   settings: DoodleSettings;
   players: DoodlePlayer[]; // fixed at setup, join order
   scores: Record<string, number>;

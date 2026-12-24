@@ -100,7 +100,7 @@ export class Room extends Server<Env> {
       this.name,
       {
         newId: () => crypto.randomUUID(),
-        newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0]!,
+        newSeed: () => crypto.randomUUID().replaceAll("-", ""),
         // The deck library over Durable Object RPC (spec §4). While this waits, the timer inside
         // withTimeout keeps the object awake, so the room can't hibernate mid-start and lose RoomCore's
         // in-flight flag. The cast is for the RPC type: workers-types wraps a method's result in

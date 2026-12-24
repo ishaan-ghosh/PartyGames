@@ -27,8 +27,10 @@ export const BUILD_MS = 15_000;
 export const BIDS_MS = 5_000;
 export const DEAL_MS = 45_000;
 export const PODIUM_MS = 12_000;
-/** An offline player's decisions time out this soon after they drop (or the decision starts). */
+/** A player who has been offline a while: their decisions time out this soon after they start. */
 export const OFFLINE_MS = 4_000;
+/** Nobody is given up on before this long after they drop. A phone's first try to reconnect alone takes 3 to 4 s. */
+export const DROP_GRACE_MS = 10_000;
 
 /** Seated players that must be connected for a turn to start. */
 export const MIN_CONNECTED = 2;

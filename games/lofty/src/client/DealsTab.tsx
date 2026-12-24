@@ -128,7 +128,7 @@ export function DealsTab({ view, meId, closed, serverNow, send, draft, setDraft,
         draft={draft}
         setDraft={setDraft}
         onCancel={() => { setDraft(EMPTY_DRAFT); setWriting(false); }}
-        onSend={(a) => { send(a); setDraft(EMPTY_DRAFT); setWriting(false); }}
+        onSend={send}
       />
     );
   }

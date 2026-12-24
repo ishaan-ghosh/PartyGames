@@ -1,4 +1,4 @@
-import type { Avatar } from "@party/shared";
+import type { Avatar, Seed } from "@party/shared";
 import type { JUDGE_TURNS, PLAY_TIMES, WRITE_INS } from "./constants";
 
 export type JudgeTurns = (typeof JUDGE_TURNS)[number];
@@ -47,7 +47,7 @@ export interface Play {
 
 export interface FillState {
   /** Rng state: advances with every random draw. */
-  seed: number;
+  seed: Seed;
   /** Fixed at setup: the rev of every card save part (the kept cards never change during a game). */
   cardRev: string;
   settings: FillSettings;

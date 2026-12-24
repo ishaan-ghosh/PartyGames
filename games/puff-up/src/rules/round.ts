@@ -1,20 +1,19 @@
-import { Rng, cleanText, codePoints, type ActionResult, type PlayerInfo } from "@party/shared";
+import { Rng, cleanText, codePoints, type ActionResult, type PlayerInfo, type Seed } from "@party/shared";
 import { categoryPool } from "./categories";
 import {
   ANSWER_BURN, ANSWER_MAX, AWAY_MS, BONUS_ANSWERS, MIN_CONNECTED, PODIUM_MS, POP_MS, READY_MS, SPIKE_POINTS, VOTE_MS,
 } from "./constants";
-import { DEAL_SALT, deriveSeed, lightFuse, setLeft } from "./fuse";
+import { lightFuse, setLeft } from "./fuse";
 import { sameAnswer } from "./match";
 import { award, nextConnected, turnTo } from "./turns";
 import type { PuffSettings, PuffState, Stage } from "./types";
 
 // ── rounds ───────────────────────────────────────────────────────────────
 
-export function newGame(players: PlayerInfo[], settings: PuffSettings, seed: number, now: number): PuffState {
+export function newGame(players: PlayerInfo[], settings: PuffSettings, seed: Seed, now: number): PuffState {
   const byId = <T>(f: (p: PlayerInfo) => T): Record<string, T> => Object.fromEntries(players.map((p) => [p.id, f(p)]));
   const s: PuffState = {
-    secret: seed,
-    seed: deriveSeed(seed, DEAL_SALT),
+    seed,
     settings: structuredClone(settings),
     players: players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar })),
     scores: byId(() => 0),
@@ -86,7 +85,9 @@ export function beginRound(s: PuffState, now: number): PuffState {
 function startPuffing(s: PuffState, now: number): void {
   s.phase = "puffing";
   s.phaseEndsAt = null;
-  s.fuse = lightFuse(s.secret, s.round, s.settings.speed, now);
+  const rng = new Rng(s.seed);
+  s.fuse = lightFuse(rng, s.settings.speed, now);
+  s.seed = rng.seed;
 }
 
 function pop(s: PuffState, now: number): void {

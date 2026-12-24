@@ -106,7 +106,8 @@ After the last round, a 12 s podium. **Score = coins + island prices + lantern c
 
 ### Dropping out
 
-- An offline player's decisions use a 4 s timer and the timeout choice; they bid 0.
+- An offline player's decisions use a 4 s timer and the timeout choice; they bid 0. Someone who has only
+  just dropped gets 10 s from the drop, because a phone needs 3 to 4 s to reconnect.
 - A kicked player's turns are skipped, their offers void, and their islands go back to unowned.
 - Fewer than 2 seated players connected at the start of a turn: the game pauses until 2 are back.
 - Host Skip applies the current step's timeout choice at once.

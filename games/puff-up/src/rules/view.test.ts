@@ -146,7 +146,6 @@ describe("the fuse stays secret", () => {
   it("two games that differ only in what is hidden look the same to everyone", () => {
     playGame(9, 4, (s, now) => {
       const other = structuredClone(s);
-      other.secret = 987654321;
       other.seed = 1234567;
       if (other.fuse) other.fuse = { popAt: now + 1, marks: other.fuse.marks.map(() => now + 1) };
       for (const a of other.answers) a.openUntil += 777;

@@ -1,4 +1,4 @@
-import type { Avatar } from "@party/shared";
+import type { Avatar, Seed } from "@party/shared";
 import type { PACES, ROUND_CHOICES } from "./constants";
 
 export type Rounds = (typeof ROUND_CHOICES)[number];
@@ -77,7 +77,7 @@ export interface EventNews { id: number; playerId: string; title: string; text: 
 
 export interface LoftyState {
   /** Rng state: advances with every random draw. */
-  seed: number;
+  seed: Seed;
   settings: LoftySettings;
   /** Seated players in join order, which is the turn order. */
   players: LoftyPlayer[];

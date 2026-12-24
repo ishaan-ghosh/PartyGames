@@ -1,8 +1,8 @@
-import { Rng, type PlayerInfo } from "@party/shared";
+import { Rng, type PlayerInfo, type Seed } from "@party/shared";
 import { BOARD, MARKET, SPACES, islandAt, lanternCost, round5, stepsBetween } from "./board";
 import {
   AUCTION_MS, BIDS_MS, BUILD_MS, HOME_STOP, MAX_DRIFT, MAX_LANTERNS, MIN_BID, MIN_CONNECTED, MOVE_MS, OFFER_MS, OFFLINE_MS,
-  PODIUM_MS, ROLL_MS, START_COINS, STORM_MS,
+  DROP_GRACE_MS, PODIUM_MS, ROLL_MS, START_COINS, STORM_MS,
 } from "./constants";
 import { expireDeals, nextDealExpiry, voidDeals } from "./deals";
 import { drawEvent, moveStorm, shuffledDeck, type Follow } from "./events";
@@ -31,15 +31,15 @@ function ask(s: LoftyState, phase: Phase, ms: number, now: number): LoftyState {
   return enter(s, phase, s.settings.pace === "quick" ? ms / 2 : ms, now);
 }
 
-/** When an offline player's current decision times out: OFFLINE_MS after they dropped or it started, whichever is later. */
+/** When an offline player's current decision times out: OFFLINE_MS after it started, or DROP_GRACE_MS after they dropped if that is later. */
 function offlineDeadline(s: LoftyState, id: string): number {
-  return Math.max(s.phaseStartedAt, s.offlineSince[id] ?? s.phaseStartedAt) + OFFLINE_MS;
+  return Math.max(s.phaseStartedAt + OFFLINE_MS, (s.offlineSince[id] ?? -Infinity) + DROP_GRACE_MS);
 }
 
 /**
- * When the current phase moves on by itself. An offline player on turn gets OFFLINE_MS. An auction
- * ends once every bid is in; players who dropped without bidding are waited for only OFFLINE_MS after
- * the drop, so a reload doesn't cost anyone their bid and nobody long gone holds the game up.
+ * When the current phase moves on by itself. An offline player on turn has until offlineDeadline.
+ * An auction ends once every bid is in; players who dropped without bidding are waited for only
+ * DROP_GRACE_MS after the drop, so a reload doesn't cost anyone their bid and nobody long gone holds the game up.
  */
 export function phaseDeadline(s: LoftyState): number | null {
   if (s.phaseEndsAt === null) return null;
@@ -50,7 +50,7 @@ export function phaseDeadline(s: LoftyState): number | null {
   if (s.phase === "auction") {
     const waiting = seats(s).filter((p) => !(p.id in s.bids));
     if (waiting.some((p) => s.connected[p.id])) return s.phaseEndsAt;
-    const lastDrop = Math.max(...waiting.map((p) => (s.offlineSince[p.id] ?? s.phaseStartedAt) + OFFLINE_MS), s.phaseStartedAt);
+    const lastDrop = Math.max(...waiting.map((p) => (s.offlineSince[p.id] ?? s.phaseStartedAt) + DROP_GRACE_MS), s.phaseStartedAt);
     return Math.min(s.phaseEndsAt, lastDrop);
   }
   return s.phaseEndsAt;
@@ -104,7 +104,7 @@ export function onSkip(s: LoftyState, now: number): LoftyState {
 
 // ── setup and turn order ─────────────────────────────────────────────────
 
-export function newGame(players: PlayerInfo[], settings: LoftySettings, seed: number, now: number): LoftyState {
+export function newGame(players: PlayerInfo[], settings: LoftySettings, seed: Seed, now: number): LoftyState {
   const byId = <T>(f: (p: PlayerInfo) => T): Record<string, T> => Object.fromEntries(players.map((p) => [p.id, f(p)]));
   const rng = new Rng(seed);
   const deck = shuffledDeck(rng);

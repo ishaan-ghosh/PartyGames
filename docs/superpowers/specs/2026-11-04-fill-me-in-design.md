@@ -308,7 +308,7 @@ interface GameModule<S, A, Settings> {
     /** A user-facing reason this content can't start a game, or null to go ahead. */
     check(settings: Settings, content: GameContent, players: PlayerInfo[]): string | null;
   };
-  setup(players: PlayerInfo[], settings: Settings, seed: number, now: number, content?: GameContent): S;
+  setup(players: PlayerInfo[], settings: Settings, seed: Seed, now: number, content?: GameContent): S;
 }
 ```
 

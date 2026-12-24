@@ -140,7 +140,7 @@ export function LoftyScreen(p: GameClientProps<LoftyView>) {
       <Ticker view={view} />
       {view.phase === "podium" && (
         <div className="lf-tv-podium">
-          <h1>{winners.length === 1 ? `${winners[0]} owns the sky!` : `${winners.slice(0, -1).join(", ")} and ${winners.at(-1)} share the sky!`}</h1>
+          <h1>{winners.length === 0 ? "Nobody is left in the sky" : winners.length === 1 ? `${winners[0]} owns the sky!` : `${winners.slice(0, -1).join(", ")} and ${winners.at(-1)} share the sky!`}</h1>
           <Podium view={view} testId="podium" />
         </div>
       )}

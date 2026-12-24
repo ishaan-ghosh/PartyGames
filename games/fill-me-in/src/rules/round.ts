@@ -1,4 +1,4 @@
-import { Rng, cleanText, codePoints, countBlanks, type ActionResult, type PlayerInfo } from "@party/shared";
+import { Rng, cleanText, codePoints, countBlanks, type ActionResult, type PlayerInfo, type Seed } from "@party/shared";
 import {
   BET_POINTS, JUDGE_GONE_MS, MIN_ANSWERS_FOR_BETS, MIN_CONNECTED, NEXT_GUARD_MS, NOTICE_MS, PICK_MS, PODIUM_MS,
   REVEAL_STEP_MS, SCORE_MS, WIN_POINTS, WRITE_IN_MAX,
@@ -149,7 +149,7 @@ export function nextRound(s: FillState, now: number): FillState {
 export function newGame(
   players: PlayerInfo[],
   settings: FillSettings,
-  seed: number,
+  seed: Seed,
   now: number,
   cards: { prompts: string[]; answers: string[] },
 ): FillState {
@@ -157,7 +157,7 @@ export function newGame(
   const n = cards.answers.length;
   const s: FillState = {
     seed,
-    cardRev: `c${seed >>> 0}`,
+    cardRev: `c${seed}`,
     settings: { ...settings, decks: settings.decks === "all" ? "all" : [...settings.decks] },
     players: players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar })),
     scores: byId(() => 0),

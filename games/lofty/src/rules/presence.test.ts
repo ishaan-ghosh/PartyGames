@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OFFLINE_MS, ROLL_MS } from "./constants";
+import { DROP_GRACE_MS, OFFLINE_MS, ROLL_MS } from "./constants";
 import { onPresence } from "./presence";
 import { own, put, rigDice, start } from "./testkit";
 import { land, nextTimerAt, onBid, onTimer, startAuction } from "./turn";
@@ -119,7 +119,7 @@ describe("presence changes", () => {
   it("run due timers first: a player back after their time ran out is too late", () => {
     const s = rigDice(start(), 2, 5);
     onPresence(s, "p1", false, 1_000);
-    onPresence(s, "p1", true, 1_000 + OFFLINE_MS + 10);
+    onPresence(s, "p1", true, 1_000 + DROP_GRACE_MS + 10);
     expect(s).toMatchObject({ phase: "move", dice: [2, 5] });
     const t = rigDice(start(), 2, 5);
     onPresence(t, "p3", false, ROLL_MS + 5);

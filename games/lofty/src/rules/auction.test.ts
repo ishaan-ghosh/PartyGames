@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUCTION_MS, BIDS_MS, OFFLINE_MS } from "./constants";
+import { AUCTION_MS, BIDS_MS, DROP_GRACE_MS } from "./constants";
 import { onPresence } from "./presence";
 import { own, start } from "./testkit";
 import { nextTimerAt, onBid, onPass, onSkip, onTimer, startAuction } from "./turn";
@@ -111,13 +111,13 @@ describe("offline bidders", () => {
     expect(s.auction!.bids).toContainEqual({ playerId: "p3", amount: 0 });
   });
 
-  it("get 4 s to come back, so a reload doesn't lose the auction", () => {
+  it("get 10 s to come back, so a reload doesn't lose the auction", () => {
     const s = auction();
     onBid(s, "p1", LOT, 20, 1_000);
     onBid(s, "p2", LOT, 30, 1_000);
     onPresence(s, "p3", false, 2_000);
     expect(s.phase).toBe("auction");
-    expect(nextTimerAt(s)).toBe(2_000 + OFFLINE_MS);
+    expect(nextTimerAt(s)).toBe(2_000 + DROP_GRACE_MS);
     onPresence(s, "p3", true, 3_000);
     expect(nextTimerAt(s)).toBe(AUCTION_MS);
     onBid(s, "p3", LOT, 70, 4_000);
@@ -126,7 +126,7 @@ describe("offline bidders", () => {
     onBid(gone, "p1", LOT, 20, 1_000);
     onBid(gone, "p2", LOT, 30, 1_000);
     onPresence(gone, "p3", false, 2_000);
-    onTimer(gone, 6_000);
+    onTimer(gone, 12_000);
     expect(gone.auction).toMatchObject({ winnerId: "p2" });
   });
 
@@ -146,7 +146,7 @@ describe("offline bidders", () => {
     onPresence(s, "p3", false, 2_000, "kicked");
     expect(s.phase).toBe("auction");
     onPresence(s, "p2", false, 3_000);
-    onTimer(s, 7_000);
+    onTimer(s, 13_000);
     expect(s.auction).toMatchObject({ winnerId: "p1", bids: [{ playerId: "p1", amount: 20 }, { playerId: "p2", amount: 0 }] });
   });
 });

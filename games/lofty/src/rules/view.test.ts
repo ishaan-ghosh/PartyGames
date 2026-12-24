@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUCTION_MS, BUILD_MS, MOVE_MS, OFFLINE_MS, ROLL_MS } from "./constants";
+import { AUCTION_MS, BUILD_MS, DROP_GRACE_MS, MOVE_MS, ROLL_MS } from "./constants";
 import { onAccept, onDecline, onOffer } from "./deals";
 import { EVENTS } from "./events";
 import { onPresence } from "./presence";
@@ -45,7 +45,7 @@ describe("what everyone sees", () => {
   it("the shorter deadline of an offline player on turn", () => {
     const s = start();
     onPresence(s, "p1", false, 2_000);
-    expect(view(s, TV)).toMatchObject({ deadline: 2_000 + OFFLINE_MS, deadlineMs: 2_000 + OFFLINE_MS });
+    expect(view(s, TV)).toMatchObject({ deadline: 2_000 + DROP_GRACE_MS, deadlineMs: 2_000 + DROP_GRACE_MS });
   });
 });
 

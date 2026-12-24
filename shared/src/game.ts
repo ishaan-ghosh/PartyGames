@@ -1,5 +1,6 @@
 import type { Spice } from "./deck";
 import type { Avatar, GameResult } from "./protocol";
+import type { Seed } from "./rng";
 
 export interface PlayerInfo { id: string; name: string; avatar: Avatar; connected: boolean }
 export type Viewer = { kind: "screen" } | { kind: "player"; playerId: string };
@@ -63,7 +64,7 @@ export interface GameModule<S, A, Settings> {
     check(settings: Settings, content: GameContent, players: PlayerInfo[]): string | null;
   };
   /** `content` is passed exactly to games that declare `content`. */
-  setup(players: PlayerInfo[], settings: Settings, seed: number, now: number, content?: GameContent): S;
+  setup(players: PlayerInfo[], settings: Settings, seed: Seed, now: number, content?: GameContent): S;
   onAction(state: S, playerId: string, action: A, now: number): ActionResult<S>;
   onTimer(state: S, now: number): S;
   nextTimerAt(state: S): number | null;

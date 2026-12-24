@@ -1,4 +1,4 @@
-import type { Avatar } from "@party/shared";
+import type { Avatar, Seed } from "@party/shared";
 import type { PACKS, POPS, SPEEDS } from "./constants";
 
 export type Pops = (typeof POPS)[number];
@@ -64,10 +64,11 @@ export interface Fuse {
 }
 
 export interface PuffState {
-  /** The room's seed. Keys every round's fuse (fuse.ts); never sent. */
-  secret: number;
-  /** Rng state for what everyone gets to see: the category deck and the player order. */
-  seed: number;
+  /**
+   * Rng state for every draw: categories, orders and fuses. Never sent. Everyone sees the orders and the
+   * categories, but the room's 128-bit seed can't be worked back from them, so they say nothing about a fuse.
+   */
+  seed: Seed;
   settings: PuffSettings;
   /** Seated players in join order, kicked ones included. */
   players: PuffPlayer[];

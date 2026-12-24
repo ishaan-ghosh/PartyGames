@@ -57,7 +57,7 @@ async function decider(phones: Page[]): Promise<Page> {
 const tap = (p: Page, testId: string) => p.getByTestId(testId).first().click({ timeout: 2_000 }).catch(() => {});
 
 /** Plays on, taking the plainest choice each time, until `phase` shows up on the deciding phone. Returns that phone. */
-async function playUntil(phones: Page[], phase: "offer" | "auction" | "roll"): Promise<Page> {
+async function playUntil(phones: Page[], phase: "offer" | "auction" | "roll" | "move"): Promise<Page> {
   for (let step = 0; step < 120; step++) {
     const p = await decider(phones);
     const now = await phaseOf(p);
@@ -255,6 +255,27 @@ test("phones only: two small phones get the board, big buttons and no page scrol
     await expectBigTargets(p);
     await shot(p, `e2e-phones-${phase}`);
   }
+
+  // An iPhone SE with Safari's bars: every move, and an offer's buttons, are in view without scrolling.
+  const tiny = { width: 375, height: 553 };
+  for (const p of phones) await p.setViewportSize(tiny);
+  const mover = await playUntil(phones, "move");
+  await expect(mover.getByTestId("move-option").last()).toBeInViewport({ ratio: 1 });
+  await shot(mover, "e2e-phones-move-tiny");
+  await playUntil(phones, "roll");
+  await gia.getByTestId("tab-deals").click();
+  await gia.getByTestId("deal-new").click();
+  await gia.getByTestId("deal-partner").click();
+  await gia.getByTestId("draft-give").getByTestId("coins-up").click();
+  await gia.getByTestId("deal-send").click();
+  await expect(gia.getByTestId("my-offer")).toBeVisible();
+  await host.getByTestId("tab-deals").click();
+  await expect(host.getByTestId("deal-accept")).toBeInViewport({ ratio: 1 });
+  await shot(host, "e2e-phones-deal-tiny");
+  await host.getByTestId("deal-accept").click();
+  await expect(gia.getByTestId("deal-news")).toBeVisible();
+  for (const p of phones) await p.setViewportSize(small.viewport);
+
   for (const tab of ["deals", "board", "mine"]) {
     await gia.getByTestId(`tab-${tab}`).click();
     await expect(gia.getByTestId(`panel-${tab}`)).toBeVisible();

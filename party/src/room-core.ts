@@ -15,8 +15,7 @@ import {
   type RoomSnapshot,
   type SavePart,
   type ServerMsg,
-  type Viewer,
-} from "@party/shared";
+  type Viewer, type Seed } from "@party/shared";
 import { label, type Rejection } from "./rate-limit";
 
 export interface Outbox {
@@ -29,7 +28,7 @@ export interface Outbox {
 export type AnyGame = GameModule<any, any, any>;
 export interface CoreDeps {
   newId(): string;
-  newSeed(): number;
+  newSeed(): Seed;
   /** Loads library content for a game with `content`. Rejects on failure or timeout. */
   loadContent(req: ContentRequest): Promise<GameContent>;
   /** The clock. Read once after an async start's wait; every other path gets `now` from its caller. */

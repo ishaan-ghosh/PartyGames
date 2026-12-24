@@ -138,4 +138,10 @@
 @media (max-height: 760px) {
   .lf-ph[data-deciding="true"]:is([data-phase="auction"], [data-phase="build"], [data-phase="offer"]) .lf-ph-board,
   .lf-ph:has(.lf-option-any) .lf-ph-board { display: none; }
+  /* An offer has 45 s and its buttons are at the bottom of the card. */
+  .lf-ph[data-tab="deals"] .lf-ph-board { display: none; }
+}
+/* An iPhone SE with Safari's bars: three places to fly to, or the board. */
+@media (max-height: 640px) {
+  .lf-ph[data-deciding="true"][data-phase="move"] .lf-ph-board { display: none; }
 }

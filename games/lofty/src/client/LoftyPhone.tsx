@@ -134,7 +134,8 @@ function Decision({ view, meId, send }: { view: LoftyView; meId: string; send: S
       return (
         <>
           <h2 className="lf-ph-big">{view.stormWhy === "doubles" ? "Doubles! Move the storm" : "Move the storm"}</h2>
-          <PickAnywhere view={view} meId={meId} storm busy={busy} onPick={(space) => act({ t: "storm", space })} onBack={() => act({ t: "storm", space: view.storm })} />
+          {/* The key: a second storm in one turn starts with nothing picked, or a stray tap would spend it. */}
+          <PickAnywhere key={view.stormWhy} view={view} meId={meId} storm busy={busy} onPick={(space) => act({ t: "storm", space })} onBack={() => act({ t: "storm", space: view.storm })} />
         </>
       );
     case "offer": {
@@ -220,6 +221,13 @@ export function LoftyPhone(p: GameClientProps<LoftyView>) {
   const [tab, setTab] = useState<Tab>(you ? "mine" : "board");
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [writing, setWriting] = useState(false);
+  // The composer closes when the offer is really out. If the server refused it, the draft is still there.
+  const offered = you !== null && you.offer !== null;
+  useEffect(() => {
+    if (!offered) return;
+    setDraft(EMPTY_DRAFT);
+    setWriting(false);
+  }, [offered]);
   const deciding = myDecision(view, meId);
   const incoming = you?.incoming ?? [];
   const over = view.phase === "podium" || view.phase === "over";
@@ -229,7 +237,7 @@ export function LoftyPhone(p: GameClientProps<LoftyView>) {
   const last = view.log.at(-1);
 
   return (
-    <div className="phone lf-ph" data-testid="lofty-phone" data-phase={view.phase} data-deciding={String(deciding)} data-writing={String(writingNow)}>
+    <div className="phone lf-ph" data-testid="lofty-phone" data-phase={view.phase} data-deciding={String(deciding)} data-writing={String(writingNow)} data-tab={tab}>
       <header className="lf-ph-top">
         <span className="lf-ph-round">Round {view.round}/{view.rounds}</span>
         <span className="lf-ph-coins">{you && me && <><Coin /><span data-testid="my-coins">{me.coins}</span></>}</span>
