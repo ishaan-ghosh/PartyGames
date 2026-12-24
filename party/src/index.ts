@@ -1,7 +1,8 @@
 import { makeRoomCode } from "@party/shared";
 import { getServerByName, routePartykitRequest } from "partyserver";
+import { LIBRARY_NAME } from "./deck-library";
 import type { Env } from "./env";
-import { isAllowedPartyPath } from "./routes";
+import { deckRoute, isAllowedPartyPath } from "./routes";
 
 export { Room } from "./room";
 export { DeckLibrary } from "./deck-library";
@@ -16,10 +17,19 @@ async function createRoom(env: Env): Promise<Response> {
   return Response.json({ error: "Couldn't find a free room code. Try again." }, { status: 503 });
 }
 
+/** `/api/decks` and `/api/decks/<id>` go to the library object as-is, so `CF-Connecting-IP` arrives intact. */
+function deckApi(req: Request, env: Env, pathname: string): Promise<Response> | Response {
+  if (!deckRoute(pathname)) {
+    return Response.json({ error: "Not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  return env.DeckLibrary.get(env.DeckLibrary.idFromName(LIBRARY_NAME)).fetch(req);
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/api/rooms" && req.method === "POST") return createRoom(env);
+    if (url.pathname === "/api/decks" || url.pathname.startsWith("/api/decks/")) return deckApi(req, env, url.pathname);
     if (!isAllowedPartyPath(url.pathname)) return new Response("Not found", { status: 404 });
     return (await routePartykitRequest(req, env)) ?? new Response("Not found", { status: 404 });
   },
