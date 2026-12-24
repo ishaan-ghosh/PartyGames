@@ -9,6 +9,7 @@ import { publicOrigin } from "../lib/origin";
 import { hasWebGL } from "../lib/webgl";
 import { HostPanel } from "./HostPanel";
 import { Results } from "./Results";
+import type { StartError } from "./startState";
 
 const LobbyBackground = lazy(() => import("./LobbyBackground"));
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -16,12 +17,13 @@ const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce
 let webgl: boolean | undefined;
 const showBackground = () => !reducedMotion() && (webgl ??= hasWebGL());
 
-export function ScreenLobby({ room, youId, isHost, online, sendHost }: {
+export function ScreenLobby({ room, youId, isHost, online, sendHost, startError }: {
   room: RoomSnapshot;
   youId: string;
   isHost: boolean;
   online: boolean;
   sendHost(cmd: HostCommand): void;
+  startError: StartError | null;
 }) {
   const url = `${publicOrigin()}/room/${room.code}`;
   const count = room.players.length;
@@ -122,7 +124,7 @@ export function ScreenLobby({ room, youId, isHost, online, sendHost }: {
           />
         )}
         {isHost ? (
-          <HostPanel room={room} sendHost={sendHost} online={online} />
+          <HostPanel room={room} sendHost={sendHost} online={online} startError={startError} />
         ) : (
           <p className="waiting">Waiting for the host to start…</p>
         )}

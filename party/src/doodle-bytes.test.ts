@@ -11,7 +11,14 @@ import { ROOM_KEY, SavePlanner } from "./save-plan";
 function room() {
   const sent: { to: string; bytes: number; msg: ServerMsg }[] = [];
   let n = 0;
-  const deps: CoreDeps = { newId: () => `id${++n}`, newSeed: () => 7, games, defaultGameId: "doodle-dash" };
+  const deps: CoreDeps = {
+    newId: () => `id${++n}`,
+    newSeed: () => 7,
+    loadContent: () => Promise.resolve({ decks: [] }),
+    now: () => 0,
+    games,
+    defaultGameId: "doodle-dash",
+  };
   const out: Outbox = {
     send: (to, msg) => sent.push({ to, bytes: JSON.stringify(msg).length, msg }),
     close: () => {},
@@ -74,7 +81,14 @@ describe("doodle dash bytes per guess", () => {
     const { core } = room();
     const { saved, parts } = structuredClone(core.serializeSplit());
     const values = Object.fromEntries(Object.entries(parts).map(([k, p]) => [k, p.value]));
-    const deps: CoreDeps = { newId: () => "x", newSeed: () => 1, games, defaultGameId: "doodle-dash" };
+    const deps: CoreDeps = {
+      newId: () => "x",
+      newSeed: () => 1,
+      loadContent: () => Promise.resolve({ decks: [] }),
+      now: () => 0,
+      games,
+      defaultGameId: "doodle-dash",
+    };
     const restored = new RoomCore("ABCD", deps, { send: () => {}, close: () => {} }, { saved, now: 10, parts: values });
     const state = restored.serialize();
     expect(state.parts).toBeUndefined();

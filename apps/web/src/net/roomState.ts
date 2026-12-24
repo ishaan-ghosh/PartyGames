@@ -9,6 +9,12 @@ export const FATAL_ERRORS = new Set<ErrorCode>(["ROOM_NOT_FOUND", "ROOM_FULL", "
 /** Non-fatal errors that, before a welcome, mean our hello was rejected. */
 export const JOIN_FAILURES = new Set<ErrorCode>(["NAME_TAKEN", "BAD_MESSAGE"]);
 
+/**
+ * Errors from a refused Start. Unlike other transient errors they survive room updates, so the host
+ * still sees why the game didn't begin; they end on the next Start press or a phase change.
+ */
+export const START_ERRORS: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["CANT_START", "NOT_ENOUGH_PLAYERS"]);
+
 /** What to forget from local storage after a fatal error. REPLACED keeps the token: the other tab is using it. */
 export function forgetOnFatalError(
   store: { clearToken(code: string, role: "screen" | "player"): void; clearRoom(code: string): void },
@@ -57,7 +63,14 @@ export function reduceServerMsg(s: ClientRoomState, msg: ServerMsg, localNow: nu
         synced: s.status === "open",
         view: msg.room.phase === "lobby" ? null : s.view,
         clockOffset: msg.now - localNow,
-        error: s.error && FATAL_ERRORS.has(s.error.code) ? s.error : null,
+        // A start error stays while the phase and the host stay the same: after a host handover the
+        // old host can't press Start again, so its error would otherwise never clear.
+        error:
+          s.error &&
+          (FATAL_ERRORS.has(s.error.code) ||
+            (START_ERRORS.has(s.error.code) && msg.room.phase === s.room?.phase && msg.room.hostId === s.room?.hostId))
+            ? s.error
+            : null,
       };
     case "view":
       return { ...s, view: msg.payload, clockOffset: msg.now - localNow };
@@ -75,4 +88,9 @@ export function reduceServerMsg(s: ClientRoomState, msg: ServerMsg, localNow: nu
     case "event":
       return s;
   }
+}
+
+/** Drops a start error (the host pressed Start again) and leaves any other error alone. */
+export function clearStartError(s: ClientRoomState): ClientRoomState {
+  return s.error && START_ERRORS.has(s.error.code) ? { ...s, error: null } : s;
 }

@@ -141,7 +141,18 @@ describe("room lifecycle", () => {
   it("restores a drawing saved in parts when the room wakes", async () => {
     const { code } = await createRoom();
     // Build a mid-drawing save with the real room logic, then plant it as this room's storage.
-    const core = new RoomCore(code, { newId: () => crypto.randomUUID(), newSeed: () => 1, games, defaultGameId: DEFAULT_GAME_ID }, { send: () => {}, close: () => {} });
+    const core = new RoomCore(
+      code,
+      {
+        newId: () => crypto.randomUUID(),
+        newSeed: () => 1,
+        loadContent: () => Promise.resolve({ decks: [] }),
+        now: () => Date.now(),
+        games,
+        defaultGameId: DEFAULT_GAME_ID,
+      },
+      { send: () => {}, close: () => {} },
+    );
     core.create("k", Date.now());
     core.message("x1", { type: "hello", role: "player", name: "Ana", hostKey: "k" }, Date.now());
     core.message("x2", { type: "hello", role: "player", name: "Ben" }, Date.now());
@@ -171,7 +182,18 @@ describe("room lifecycle", () => {
 
   it("restores a drawing saved in more parts than one storage read can fetch (128 keys)", async () => {
     const { code } = await createRoom();
-    const core = new RoomCore(code, { newId: () => crypto.randomUUID(), newSeed: () => 1, games, defaultGameId: DEFAULT_GAME_ID }, { send: () => {}, close: () => {} });
+    const core = new RoomCore(
+      code,
+      {
+        newId: () => crypto.randomUUID(),
+        newSeed: () => 1,
+        loadContent: () => Promise.resolve({ decks: [] }),
+        now: () => Date.now(),
+        games,
+        defaultGameId: DEFAULT_GAME_ID,
+      },
+      { send: () => {}, close: () => {} },
+    );
     core.create("k", Date.now());
     core.message("x1", { type: "hello", role: "player", name: "Ana", hostKey: "k" }, Date.now());
     core.message("x2", { type: "hello", role: "player", name: "Ben" }, Date.now());

@@ -1,4 +1,4 @@
-export type SoundName = "join" | "correct" | "tick" | "turnEnd";
+export type SoundName = "join" | "correct" | "tick" | "turnEnd" | "card" | "pop" | "fanfare";
 
 const KEY = "pg:muted";
 const NOTES: Record<SoundName, [freq: number, at: number][]> = {
@@ -6,6 +6,12 @@ const NOTES: Record<SoundName, [freq: number, at: number][]> = {
   correct: [[659, 0], [880, 0.09], [1319, 0.18]],
   tick: [[1200, 0]],
   turnEnd: [[784, 0], [587, 0.12], [392, 0.24]],
+  // A card slapped down: two quick rising notes.
+  card: [[440, 0], [660, 0.05]],
+  // A reveal pop: a low note, then a bright one.
+  pop: [[330, 0], [988, 0.06]],
+  // The winner fanfare: a rising run that ends on a held top note.
+  fanfare: [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3], [1319, 0.42]],
 };
 let ctx: AudioContext | null = null;
 

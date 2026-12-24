@@ -7,7 +7,7 @@ import { PhoneLobby } from "../lobby/PhoneLobby";
 import { ScreenLobby } from "../lobby/ScreenLobby";
 import { GameStage } from "../stage/GameStage";
 import { RoomNoticeAnnouncer, RoomNoticeBanner, useRoomNotice } from "../stage/RoomNotice";
-import { FATAL_ERRORS, JOIN_FAILURES } from "../net/roomState";
+import { FATAL_ERRORS, JOIN_FAILURES, START_ERRORS } from "../net/roomState";
 import { useRoom, type HelloInfo } from "../net/useRoom";
 import { Fatal } from "./Fatal";
 import { JoinForm } from "./JoinForm";
@@ -83,6 +83,8 @@ function RoomSession({ code: raw, onRejoin }: { code: string; onRejoin(): void }
   const isHost = r.room.hostId === r.you.id;
   const online = r.status === "open";
   const belowMin = r.room.phase === "playing" && r.room.belowMin;
+  // The banner below shows its text; the host panel uses it to end "Starting…".
+  const startError = r.error && START_ERRORS.has(r.error.code) ? r.error : null;
   return (
     <main className={`room-view ${r.you.kind === "screen" ? "screen-view" : "phone-view"}`}>
       {/* One fixed stack, so notices never hide each other. */}
@@ -108,9 +110,9 @@ function RoomSession({ code: raw, onRejoin }: { code: string; onRejoin(): void }
       {r.you.kind === "player" && <RoomNoticeAnnouncer text={notice.text} />}
       {r.room.phase === "lobby" ? (
         r.you.kind === "screen" ? (
-          <ScreenLobby room={r.room} youId={r.you.id} isHost={isHost} online={online} sendHost={r.sendHost} />
+          <ScreenLobby room={r.room} youId={r.you.id} isHost={isHost} online={online} sendHost={r.sendHost} startError={startError} />
         ) : (
-          <PhoneLobby room={r.room} you={r.you} isHost={isHost} online={online} sendHost={r.sendHost} />
+          <PhoneLobby room={r.room} you={r.you} isHost={isHost} online={online} sendHost={r.sendHost} startError={startError} />
         )
       ) : (
         <GameStage r={r} isHost={isHost} />
