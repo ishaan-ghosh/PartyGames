@@ -133,7 +133,8 @@ export function DealsTab({ view, meId, closed, serverNow, send, draft, setDraft,
   onOffer: (a: LoftyAction) => void;
 }) {
   const you = view.you;
-  const ready = useSettled((you?.incoming ?? []).map((d) => d.id).join());
+  // Offers that came in behind the composer are new to the player once it closes.
+  const ready = useSettled(writing ? "writing" : (you?.incoming ?? []).map((d) => d.id).join());
   if (you === null) return <p className="lf-ph-note">Deals are for players.</p>;
   if (writing) {
     return (

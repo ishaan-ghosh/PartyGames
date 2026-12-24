@@ -74,6 +74,7 @@ describe("a blank line inside a card", () => {
     const rules = Array.from({ length: 6 }, (_, i) => line(`Rule ${i + 1}.`, 40, 700 - i * 24));
     const sheet = [line("Answer 1", 40, 700), line("goes on.", 40, 676), line("Answer 2.", 40, 600)];
     expect(cards(rules, sheet, [line("Answer 3.", 40, 700)]).slice(6)).toEqual(["Answer 1 goes on.", "Answer 2.", "Answer 3."]);
+    expect(cards(rules, sheet).slice(6)).toEqual(["Answer 1 goes on.", "Answer 2."]); // as many pages of rules as of cards
   });
 
   it("never takes a pick mark or a footer for the card's next paragraph", () => {

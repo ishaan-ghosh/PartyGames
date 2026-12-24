@@ -1,5 +1,5 @@
 import type { SettingsFormProps } from "@party/ui";
-import { codePoints } from "@party/shared";
+import { cleanText, codePoints } from "@party/shared";
 import { useEffect, useRef, useState } from "react";
 import type { Pack, Pops, PublicPuffSettings, PuffSettings, Speed } from "../rules";
 import { CUSTOM_MAX, MAX_CUSTOM, PACKS, POPS, SPEEDS } from "../rules/constants";
@@ -77,9 +77,12 @@ function Choice<T extends string | number>({ label, options, value, name, disabl
 
 const HINT = `one per line, up to ${MAX_CUSTOM}, ${CUSTOM_MAX} characters each`;
 
+/** Counted as the room counts it (parseSettings), or it would warn about lines the room takes. */
+const tooLong = (line: string): boolean => codePoints(cleanText(line)) > CUSTOM_MAX;
+
 /** The room leaves these lines out, so say so while they can still be shortened. */
 function TooLong({ text }: { text: string }) {
-  const n = splitLines(text).filter((x) => codePoints(x) > CUSTOM_MAX).length;
+  const n = splitLines(text).filter(tooLong).length;
   if (n === 0) return null;
   return <span className="error" role="status" data-testid="custom-too-long">{n === 1 ? "One line is" : `${n} lines are`} over {CUSTOM_MAX} characters and won't be used.</span>;
 }
@@ -143,7 +146,7 @@ function HiddenCustomField({ count, disabled, onAdd, onClear }: {
             const lines = splitLines(text);
             if (lines.length > 0) onAdd(lines);
             // What the room won't take stays, to be shortened.
-            setText(lines.filter((x) => codePoints(x) > CUSTOM_MAX).join("\n"));
+            setText(lines.filter(tooLong).join("\n"));
           }}
         />
         <TooLong text={text} />

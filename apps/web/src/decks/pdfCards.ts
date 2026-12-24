@@ -69,18 +69,21 @@ const sameLeft = (a: Line, b: Line) => Math.abs(a.x - b.x) <= 0.5 * a.size;
 /** This many paragraph-sized gaps in a row, one below the other, are a list and not one card's paragraphs. */
 const LIST_GAPS = 3;
 
-/** Whether a page is a list or a tight grid, with only a paragraph-sized gap between its cards. */
-function isList(lines: readonly Line[]): boolean {
+/**
+ * What a page's gaps say about it. `list`: a list or a tight grid, with only a paragraph-sized gap between
+ * its cards. `cards`: some cards are clearly further apart than paragraphs are.
+ */
+function layoutOf(lines: readonly Line[]): { list: boolean; cards: boolean } {
   const next = lines.map((line, i) => lines.findIndex((l, j) => j > i && sameLeft(line, l) && dropTo(line, l) !== null));
-  return lines.some((_, first) => {
+  const drops = next.map((n, i) => (n < 0 ? 0 : dropTo(lines[i]!, lines[n]!)!));
+  const list = lines.some((_, first) => {
     let gaps = 0;
-    for (let at = first; next[at]! >= 0; at = next[at]!) {
-      const drop = dropTo(lines[at]!, lines[next[at]!]!)!;
-      if (drop > PARAGRAPH_DROP) return false;
-      if (drop > LINE_DROP && ++gaps >= LIST_GAPS) return true;
+    for (let at = first; next[at]! >= 0 && drops[at]! <= PARAGRAPH_DROP; at = next[at]!) {
+      if (drops[at]! > LINE_DROP && ++gaps >= LIST_GAPS) return true;
     }
     return false;
   });
+  return { list, cards: drops.some((d) => d > PARAGRAPH_DROP) };
 }
 
 /**
@@ -133,11 +136,12 @@ export function cardsFromPages(pages: readonly (readonly PdfText[])[]): PdfPageC
   for (const l of lines.flat()) lineCount.set(l.text.trim(), (lineCount.get(l.text.trim()) ?? 0) + 1);
   // A line of only underscores may well repeat, and is part of its card.
   const extra = ({ text }: Line) => INSTRUCTION.test(text.trim()) || (HAS_WORDS.test(text) && lineCount.get(text.trim())! >= REPEATED);
-  // A list's short last page doesn't look like one by itself, so it goes by the rest of the file. A sheet of
-  // cards with a page or two of rules isn't a list, though the rules' paragraphs look like one.
-  const lists = lines.map((page) => isList(page.filter((l) => !extra(l))));
-  const mostlyLists = lists.filter(Boolean).length * 2 >= lines.filter((page) => page.length > 0).length;
-  const found = lines.map((page, i) => toBlocks(page, extra, !lists[i] && !mostlyLists).map((b) => ({ text: blockText(b), size: b.size })));
+  // A list's short last page doesn't look like one by itself, so a page that could be either goes by the
+  // rest of the file. Pages of rules look like lists too, but say nothing about a page that has card gaps.
+  const layouts = lines.map((page) => layoutOf(page.filter((l) => !extra(l))));
+  const mostlyLists = layouts.filter((p) => p.list).length * 2 >= lines.filter((page) => page.length > 0).length;
+  const paragraphs = layouts.map((p) => !p.list && (p.cards || !mostlyLists));
+  const found = lines.map((page, i) => toBlocks(page, extra, paragraphs[i]!).map((b) => ({ text: blockText(b), size: b.size })));
   const all = found.flat();
   const count = new Map<string, number>();
   for (const b of all) count.set(b.text, (count.get(b.text) ?? 0) + 1);

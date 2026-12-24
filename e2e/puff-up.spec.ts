@@ -166,6 +166,8 @@ test("phones only: two small phones play the host's own category, and one nope i
   await choosePuffUp(host);
   await host.getByTestId("custom-categories").fill(`${CATEGORY}, or longer`);
   await expect(host.getByTestId("custom-too-long")).toHaveText("One line is over 60 characters and won't be used.");
+  await host.getByTestId("custom-categories").fill(CATEGORY.replace(" ", "   ")); // spaces the room takes out
+  await expect(host.getByTestId("custom-too-long")).toHaveCount(0);
   // Straight from typing to another setting: that one tap must keep both.
   await host.getByTestId("custom-categories").fill(CATEGORY);
   await host.getByTestId("fuse-chill").click();
