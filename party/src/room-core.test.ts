@@ -1275,7 +1275,7 @@ describe("RoomCore: Start for a game with content", () => {
 });
 
 describe("RoomCore: kick reason", () => {
-  it("tells the game a kicked player was kicked, and passes no reason for a disconnect or a restore", () => {
+  it("tells the game who was kicked and who a restart dropped, and gives no reason for a disconnect", () => {
     const h = setup({ game: reasonGame });
     h.screen("s1", { hostKey: "HOSTKEY" });
     h.player("c1", "Ana");
