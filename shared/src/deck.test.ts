@@ -334,3 +334,26 @@ describe("format then parse", () => {
     expect(parseDeck(formatDeck(deck!)).lineErrorCount).toBe(0);
   });
 });
+
+describe("credit line", () => {
+  const withCredit = (...credit: string[]) => lines("name: Placeholder Deck", "spice: mild", ...credit, "[answers]", "Answer 1.");
+
+  it("is optional, cleaned, and survives a format-then-parse round trip", () => {
+    expect(validDeck(parseDeck(withCredit()))).not.toHaveProperty("credit");
+    const deck = validDeck(parseDeck(withCredit("Credit:  Placeholder Author,   CC BY 4.0: example ")));
+    expect(deck?.credit).toBe("Placeholder Author, CC BY 4.0: example");
+    expect(formatDeck(deck!)).toContain("spice: mild\ncredit: Placeholder Author, CC BY 4.0: example\n\n[prompts]");
+    expect(validDeck(parseDeck(formatDeck(deck!)))).toEqual(deck);
+  });
+
+  it("reports an empty, repeated or over-long credit without blocking the deck", () => {
+    expect(parseDeck(withCredit("credit:")).lineErrors).toEqual([{ line: 3, reason: "credit is empty" }]);
+    const twice = parseDeck(withCredit("credit: A", "credit: B"));
+    expect(twice.credit).toBe("A");
+    expect(twice.lineErrors).toEqual([{ line: 4, reason: "credit is given twice" }]);
+    const long = parseDeck(withCredit(`credit: ${"c".repeat(201)}`));
+    expect(long.lineErrors).toEqual([{ line: 3, reason: "credit is over 200 characters" }]);
+    expect(validDeck(long)).not.toBeNull();
+    expect(parseDeck(withCredit(`credit: ${"c".repeat(200)}`)).credit).toHaveLength(200);
+  });
+});

@@ -1,6 +1,6 @@
 import type { LobbySummaryProps } from "@party/ui";
 import { parseSettings } from "../rules/settings";
-import { lobbyDecksText } from "./decks";
+import { deckCredits, lobbyDecksText } from "./decks";
 import { useDeckList } from "./useDeckList";
 
 /**
@@ -10,11 +10,14 @@ import { useDeckList } from "./useDeckList";
  */
 export function FillLobbySummary({ settings }: LobbySummaryProps) {
   const s = parseSettings(settings);
-  // "All decks" needs no lookup, so it makes no request.
-  const list = useDeckList(s.decks !== "all");
+  const list = useDeckList();
+  const credits = deckCredits(s.decks, list.decks);
   return (
-    <p className="fmi-lobby-decks" data-testid="lobby-decks">
-      {lobbyDecksText(s.decks, list)}
-    </p>
+    <>
+      <p className="fmi-lobby-decks" data-testid="lobby-decks">
+        {lobbyDecksText(s.decks, list)}
+      </p>
+      {credits.length > 0 && <p className="fmi-credits" data-testid="lobby-credits">Cards: {credits.join(" · ")}</p>}
+    </>
   );
 }

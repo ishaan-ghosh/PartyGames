@@ -63,6 +63,15 @@ describe("DeckStore create, get and list", () => {
     });
   });
 
+  it("lists, loads back and drops a deck's credit", async () => {
+    const { store } = setup();
+    const id = await mustCreate(store, deck("Placeholder Deck", { credit: "Placeholder Author" }));
+    expect((await store.list())[0]).toMatchObject({ credit: "Placeholder Author" });
+    expect(await store.get(id)).toMatchObject({ deck: { credit: "Placeholder Author" } });
+    await store.replace(id, deck("Placeholder Deck"), 1);
+    expect((await store.list())[0]).not.toHaveProperty("credit");
+  });
+
   it("lists decks sorted by name, ignoring case", async () => {
     const { store } = setup();
     for (const name of ["banana", "Cherry", "Apple", "apple pie"]) await mustCreate(store, deck(name));

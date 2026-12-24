@@ -124,6 +124,7 @@ button.fmi-tile:focus-visible { outline: 3px solid var(--focus); outline-offset:
 .fmi-manage-big, .fmi-deck-error .btn { text-decoration: none; }
 
 /* ---- Lobby summary on players' waiting cards ---- */
+.fmi-credits { color: var(--text-dim); font-size: 0.8rem; overflow-wrap: anywhere; }
 .fmi-lobby-decks { color: var(--text-dim); font-size: 0.95rem; overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -52,6 +52,7 @@ function entryFor(id: string, deck: Deck, now: number): IndexEntry {
     id,
     name: deck.name,
     spice: deck.spice,
+    ...(deck.credit !== undefined && { credit: deck.credit }),
     promptCount: deck.prompts.length,
     answerCount: deck.answers.length,
     updatedAt: now,
@@ -104,7 +105,7 @@ export class DeckStore {
   async list(): Promise<DeckSummary[]> {
     const index = await this.index();
     return index
-      .map(({ id, name, spice, promptCount, answerCount, updatedAt }) => ({ id, name, spice, promptCount, answerCount, updatedAt }))
+      .map(({ id, name, spice, credit, promptCount, answerCount, updatedAt }) => ({ id, name, spice, ...(credit !== undefined && { credit }), promptCount, answerCount, updatedAt }))
       .sort((a, b) => {
         const x = a.name.toLowerCase();
         const y = b.name.toLowerCase();

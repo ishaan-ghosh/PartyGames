@@ -193,6 +193,7 @@ export function DecksPage() {
                   <span className="deck-hint" data-testid="deck-counts">
                     {countText(d.promptCount, "prompt")} · {countText(d.answerCount, "answer")}
                   </span>
+                  {d.credit && <span className="deck-hint" data-testid="deck-credit">Cards: {d.credit}</span>}
                   <span className="deck-hint" data-testid="deck-updated">Updated {updatedText(d.updatedAt)}</span>
                 </div>
                 {key && confirmId === d.id ? (

@@ -27,6 +27,12 @@ export function chosenDeckNames(setting: FillSettings["decks"], decks: DeckSumma
   return { kind: "list", names, missing: wanted.size - names.length };
 }
 
+/** Credit lines of the chosen decks, each once, in library order. Decks without one add nothing. */
+export function deckCredits(setting: FillSettings["decks"], decks: DeckSummary[] | null): string[] {
+  const chosen = (decks ?? []).filter((d) => setting === "all" || setting.includes(d.id));
+  return [...new Set(chosen.flatMap((d) => (d.credit ? [d.credit] : [])))];
+}
+
 export const countText = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** The deck list as the form and the lobby summary see it. `decks` is set exactly when loaded. */
@@ -71,7 +77,8 @@ function isSummary(d: unknown): d is DeckSummary {
     SPICES.includes(r.spice as DeckSummary["spice"]) &&
     typeof r.promptCount === "number" &&
     typeof r.answerCount === "number" &&
-    typeof r.updatedAt === "number"
+    typeof r.updatedAt === "number" &&
+    (r.credit === undefined || typeof r.credit === "string")
   );
 }
 

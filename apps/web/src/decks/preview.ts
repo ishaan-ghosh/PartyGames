@@ -6,6 +6,7 @@ export const PREVIEW_CARDS = 5;
 export interface DeckPreview {
   name: string | null;
   spice: Spice | null;
+  credit: string | null;
   promptCount: number;
   answerCount: number;
   /** The first PREVIEW_CARDS of each. */
@@ -30,6 +31,7 @@ export function previewOf(text: string): DeckPreview {
   return {
     name: parsed.name,
     spice: parsed.spice,
+    credit: parsed.credit ?? null,
     promptCount: parsed.prompts.length,
     answerCount: parsed.answers.length,
     prompts: parsed.prompts.slice(0, PREVIEW_CARDS),

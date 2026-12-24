@@ -8,6 +8,8 @@ export const SPICES: readonly Spice[] = ["mild", "spicy", "wild"];
 export const DECK_LIMITS = {
   /** Deck name length, in code points. */
   nameMax: 40,
+  /** Credit line length (who wrote the cards, and their licence), in code points. */
+  creditMax: 200,
   /** Card length, in code points. */
   cardMax: 200,
   /** Deck file size, in UTF-8 bytes. */
@@ -41,6 +43,8 @@ export function utf8Bytes(text: string): number {
 export interface Deck {
   name: string;
   spice: Spice;
+  /** Who wrote the cards and under what licence. Shown wherever the deck is listed. */
+  credit?: string;
   prompts: string[];
   answers: string[];
 }
@@ -55,6 +59,7 @@ export interface LineError {
 export interface DeckParse {
   name: string | null;
   spice: Spice | null;
+  credit?: string;
   prompts: string[];
   answers: string[];
   deckErrors: string[];
@@ -68,6 +73,7 @@ export interface DeckSummary {
   id: string;
   name: string;
   spice: Spice;
+  credit?: string;
   promptCount: number;
   answerCount: number;
   /** Epoch ms of the last create or replace. */
@@ -119,6 +125,8 @@ export function parseDeck(text: string): DeckParse {
   let spice: Spice | null = null;
   let nameGiven = false;
   let spiceGiven = false;
+  let credit: string | undefined;
+  let creditGiven = false;
   /** null: still in the header. "unknown": under a section we don't know. */
   let section: SectionName | "unknown" | null = null;
   const seenSections = new Set<SectionName>();
@@ -166,6 +174,13 @@ export function parseDeck(text: string): DeckParse {
         const found = SPICES.find((s) => s === v);
         if (!found) return fail(line, "spice must be mild, spicy or wild");
         spice = found;
+      } else if (key === "credit") {
+        if (creditGiven) return fail(line, "credit is given twice");
+        creditGiven = true;
+        const cleaned = cleanText(value);
+        if (cleaned === "") return fail(line, "credit is empty");
+        if (codePoints(cleaned) > DECK_LIMITS.creditMax) return fail(line, `credit is over ${DECK_LIMITS.creditMax} characters`);
+        credit = cleaned;
       } else {
         fail(line, `unknown header "${key}"`);
       }
@@ -194,19 +209,20 @@ export function parseDeck(text: string): DeckParse {
     deckErrors.push(`The deck has ${total.toLocaleString("en-US")} cards; the most is ${DECK_LIMITS.cardsMax.toLocaleString("en-US")}.`);
   }
 
-  return { name, spice, prompts: cards.prompts, answers: cards.answers, deckErrors, lineErrors, lineErrorCount };
+  return { name, spice, ...(credit !== undefined && { credit }), prompts: cards.prompts, answers: cards.answers, deckErrors, lineErrors, lineErrorCount };
 }
 
 /** The saveable deck, or null when the parse has deck errors. */
 export function validDeck(p: DeckParse): Deck | null {
   if (p.deckErrors.length > 0 || p.name === null || p.spice === null) return null;
-  return { name: p.name, spice: p.spice, prompts: [...p.prompts], answers: [...p.answers] };
+  return { name: p.name, spice: p.spice, ...(p.credit !== undefined && { credit: p.credit }), prompts: [...p.prompts], answers: [...p.answers] };
 }
 
 /** Deck to file text, for download. Both sections are always written. */
 export function formatDeck(deck: Deck): string {
   const section = (cards: readonly string[]) => cards.map((c) => `${c}\n`).join("");
-  return `name: ${deck.name}\nspice: ${deck.spice}\n\n[prompts]\n${section(deck.prompts)}\n[answers]\n${section(deck.answers)}`;
+  const credit = deck.credit === undefined ? "" : `credit: ${deck.credit}\n`;
+  return `name: ${deck.name}\nspice: ${deck.spice}\n${credit}\n[prompts]\n${section(deck.prompts)}\n[answers]\n${section(deck.answers)}`;
 }
 
 export function lineErrorText(e: LineError): string {

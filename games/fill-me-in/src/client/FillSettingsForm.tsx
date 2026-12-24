@@ -2,7 +2,7 @@ import { Button, type SettingsFormProps } from "@party/ui";
 import { JUDGE_TURNS, PLAY_TIMES, WRITE_INS } from "../rules/constants";
 import { parseSettings } from "../rules/settings";
 import type { FillSettings } from "../rules/types";
-import { chosenDeckNames, countText, pickOption, toggleDeck } from "./decks";
+import { chosenDeckNames, countText, deckCredits, pickOption, toggleDeck } from "./decks";
 import { useDeckList } from "./useDeckList";
 
 /**
@@ -17,6 +17,7 @@ export function FillSettingsForm({ settings, onChange, disabled }: SettingsFormP
   const decks = list.decks;
   const allIds = decks ? decks.map((d) => d.id) : [];
   const chosen = chosenDeckNames(s.decks, decks);
+  const credits = deckCredits(s.decks, decks);
   const empty = decks !== null && decks.length === 0;
 
   // One link, always present: small in the header, and the prominent one when the library is empty.
@@ -89,6 +90,7 @@ export function FillSettingsForm({ settings, onChange, disabled }: SettingsFormP
           </div>
         )}
 
+        {credits.length > 0 && <p className="fmi-credits" data-testid="deck-credits">Cards: {credits.join(" · ")}</p>}
         {chosen.kind === "list" && chosen.missing > 0 && (
           <p className="fmi-muted">{countText(chosen.missing, "chosen deck")} no longer {chosen.missing === 1 ? "exists" : "exist"} and will be skipped.</p>
         )}

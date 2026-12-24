@@ -1,6 +1,6 @@
 import type { DeckSummary } from "@party/shared";
 import { describe, expect, it } from "vitest";
-import {
+import { deckCredits,
   chosenDeckNames,
   countText,
   deckListReducer,
@@ -9,8 +9,7 @@ import {
   parseDeckList,
   pickOption,
   toggleDeck,
-  type DeckListState,
-} from "./decks";
+  type DeckListState } from "./decks";
 
 const deck = (id: string, name = `Placeholder ${id}`): DeckSummary => ({
   id,
@@ -164,5 +163,17 @@ describe("small helpers", () => {
     expect(pickOption([45, 60, 90] as const, "90", 60)).toBe(90);
     expect(pickOption([45, 60, 90] as const, "75", 60)).toBe(60);
     expect(pickOption([45, 60, 90] as const, "", 45)).toBe(45);
+  });
+});
+
+describe("deckCredits", () => {
+  const deck = (id: string, credit?: string): DeckSummary => ({ id, name: `Deck ${id}`, spice: "mild", promptCount: 1, answerCount: 1, updatedAt: 0, ...(credit && { credit }) });
+  const decks = [deck("a", "Author A"), deck("b"), deck("c", "Author C"), deck("d", "Author A")];
+
+  it("lists each chosen deck's credit once, and nothing before the list loads", () => {
+    expect(deckCredits("all", decks)).toEqual(["Author A", "Author C"]);
+    expect(deckCredits(["b", "c"], decks)).toEqual(["Author C"]);
+    expect(deckCredits(["b"], decks)).toEqual([]);
+    expect(deckCredits("all", null)).toEqual([]);
   });
 });
