@@ -14,6 +14,19 @@ function SecondsLeft({ until, serverNow }: { until: number; serverNow: () => num
   return <small className="lf-deal-time">{Math.max(0, Math.ceil((until - serverNow()) / 1000))}s</small>;
 }
 
+/** How long an offer's buttons wait. A deal is final, and the card can slide in under a second tap. */
+const READ_MS = 600;
+
+/** False for READ_MS whenever `key` changes, and at first. */
+function useSettled(key: string): boolean {
+  const [settled, setSettled] = useState<string | null>(null);
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(key), READ_MS);
+    return () => clearTimeout(id);
+  }, [key]);
+  return settled === key;
+}
+
 function Terms({ get, getCoins, give, giveCoins }: { get: number[]; getCoins: number; give: number[]; giveCoins: number }) {
   return (
     <dl className="lf-terms">
@@ -23,7 +36,7 @@ function Terms({ get, getCoins, give, giveCoins }: { get: number[]; getCoins: nu
   );
 }
 
-function Incoming({ deal, view, meId, closed, serverNow, send }: { deal: Deal; view: LoftyView; meId: string; closed: boolean; serverNow: () => number; send: (a: LoftyAction) => void }) {
+function Incoming({ deal, view, meId, closed, ready, serverNow, send }: { deal: Deal; view: LoftyView; meId: string; closed: boolean; ready: boolean; serverNow: () => number; send: (a: LoftyAction) => void }) {
   const from = playerOf(view, deal.from);
   const short = (playerOf(view, meId)?.coins ?? 0) < deal.getCoins;
   return (
@@ -31,8 +44,8 @@ function Incoming({ deal, view, meId, closed, serverNow, send }: { deal: Deal; v
       <header>{from && <Avatar player={from} size="sm" />}<strong>{nameOf(view, deal.from)} offers</strong><SecondsLeft until={deal.expiresAt} serverNow={serverNow} /></header>
       <Terms get={deal.giveSpaces} getCoins={deal.giveCoins} give={deal.getSpaces} giveCoins={deal.getCoins} />
       <div className="lf-row">
-        <Button variant="secondary" size="lg" data-testid="deal-decline" onClick={() => send({ t: "decline", id: deal.id })}>No thanks</Button>
-        <Button size="lg" data-testid="deal-accept" disabled={closed || short} onClick={() => send({ t: "accept", id: deal.id })}>{short ? "Too pricey" : "Deal!"}</Button>
+        <Button variant="secondary" size="lg" data-testid="deal-decline" disabled={!ready} onClick={() => send({ t: "decline", id: deal.id })}>No thanks</Button>
+        <Button size="lg" data-testid="deal-accept" disabled={closed || short || !ready} onClick={() => send({ t: "accept", id: deal.id })}>{short ? "Too pricey" : "Deal!"}</Button>
       </div>
     </article>
   );
@@ -106,7 +119,7 @@ function Composer({ view, meId, draft, setDraft, onSend, onCancel }: {
   );
 }
 
-export function DealsTab({ view, meId, closed, serverNow, send, draft, setDraft, writing, setWriting }: {
+export function DealsTab({ view, meId, closed, serverNow, send, draft, setDraft, writing, setWriting, onOffer }: {
   view: LoftyView;
   meId: string;
   /** No deals right now: an auction, a pause or the end. */
@@ -117,8 +130,10 @@ export function DealsTab({ view, meId, closed, serverNow, send, draft, setDraft,
   setDraft: (d: Draft) => void;
   writing: boolean;
   setWriting: (on: boolean) => void;
+  onOffer: (a: LoftyAction) => void;
 }) {
   const you = view.you;
+  const ready = useSettled((you?.incoming ?? []).map((d) => d.id).join());
   if (you === null) return <p className="lf-ph-note">Deals are for players.</p>;
   if (writing) {
     return (
@@ -128,13 +143,13 @@ export function DealsTab({ view, meId, closed, serverNow, send, draft, setDraft,
         draft={draft}
         setDraft={setDraft}
         onCancel={() => { setDraft(EMPTY_DRAFT); setWriting(false); }}
-        onSend={send}
+        onSend={onOffer}
       />
     );
   }
   return (
     <div className="lf-deals">
-      {you.incoming.map((d) => <Incoming key={d.id} deal={d} view={view} meId={meId} closed={closed} serverNow={serverNow} send={send} />)}
+      {you.incoming.map((d) => <Incoming key={d.id} deal={d} view={view} meId={meId} closed={closed} ready={ready} serverNow={serverNow} send={send} />)}
       {you.offer && (
         <article className="lf-deal" data-testid="my-offer">
           <header><strong>Your offer to {nameOf(view, you.offer.to)}</strong><SecondsLeft until={you.offer.expiresAt} serverNow={serverNow} /></header>

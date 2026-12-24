@@ -222,12 +222,16 @@ export function LoftyPhone(p: GameClientProps<LoftyView>) {
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [writing, setWriting] = useState(false);
   // The composer closes when the offer is really out. If the server refused it, the draft is still there.
-  const offered = you !== null && you.offer !== null;
+  // An offer can also be answered while this phone is offline: then only its outcome shows, as news.
+  const [sent, setSent] = useState<{ news: number | null } | null>(null);
+  const news = you?.news ?? null;
+  const offerOut = (you !== null && you.offer !== null) || (sent !== null && news !== null && news.mine && news.id !== sent.news);
   useEffect(() => {
-    if (!offered) return;
+    if (!offerOut) return;
     setDraft(EMPTY_DRAFT);
     setWriting(false);
-  }, [offered]);
+    setSent(null);
+  }, [offerOut]);
   const deciding = myDecision(view, meId);
   const incoming = you?.incoming ?? [];
   const over = view.phase === "podium" || view.phase === "over";
@@ -291,6 +295,7 @@ export function LoftyPhone(p: GameClientProps<LoftyView>) {
                 setDraft={setDraft}
                 writing={writingNow}
                 setWriting={setWriting}
+                onOffer={(a) => { setSent({ news: news?.id ?? null }); send(a); }}
               />
             )}
             {tab === "board" && <BoardList view={view} meId={meId} />}

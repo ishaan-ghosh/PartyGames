@@ -262,18 +262,21 @@ test("phones only: two small phones get the board, big buttons and no page scrol
   const mover = await playUntil(phones, "move");
   await expect(mover.getByTestId("move-option").last()).toBeInViewport({ ratio: 1 });
   await shot(mover, "e2e-phones-move-tiny");
-  await playUntil(phones, "roll");
-  await gia.getByTestId("tab-deals").click();
-  await gia.getByTestId("deal-new").click();
-  await gia.getByTestId("deal-partner").click();
-  await gia.getByTestId("draft-give").getByTestId("coins-up").click();
-  await gia.getByTestId("deal-send").click();
-  await expect(gia.getByTestId("my-offer")).toBeVisible();
-  await host.getByTestId("tab-deals").click();
-  await expect(host.getByTestId("deal-accept")).toBeInViewport({ ratio: 1 });
-  await shot(host, "e2e-phones-deal-tiny");
-  await host.getByTestId("deal-accept").click();
-  await expect(gia.getByTestId("deal-news")).toBeVisible();
+  const giver = await playUntil(phones, "roll");
+  const taker = giver === host ? gia : host;
+  await giver.getByTestId("tab-deals").click();
+  await giver.getByTestId("deal-new").click();
+  await giver.getByTestId("deal-partner").click();
+  await giver.getByTestId("draft-give").getByTestId("coins-up").click();
+  await giver.getByTestId("deal-send").click();
+  await expect(giver.getByTestId("my-offer")).toBeVisible();
+  // "Deal!" slides in right under the strip: a double tap there must not accept an offer nobody has read.
+  await taker.getByTestId("deal-alert").dblclick();
+  await expect(taker.getByTestId("deal-accept")).toBeInViewport({ ratio: 1 });
+  await expect(taker.getByTestId("deal-accept")).toBeEnabled();
+  await shot(taker, "e2e-phones-deal-tiny");
+  await taker.getByTestId("deal-accept").click();
+  await expect(giver.getByTestId("deal-news")).toBeVisible();
   for (const p of phones) await p.setViewportSize(small.viewport);
 
   for (const tab of ["deals", "board", "mine"]) {

@@ -140,8 +140,11 @@
   .lf-ph:has(.lf-option-any) .lf-ph-board { display: none; }
   /* An offer has 45 s and its buttons are at the bottom of the card. */
   .lf-ph[data-tab="deals"] .lf-ph-board { display: none; }
+  /* The last event stays up for 7 s, into the next player's turn. */
+  .lf-ph[data-deciding="true"][data-phase="move"]:has(.lf-event) .lf-ph-board { display: none; }
 }
-/* An iPhone SE with Safari's bars: three places to fly to, or the board. */
+/* An iPhone SE with Safari's bars: three places to fly to, or an offer, needs all of it. */
 @media (max-height: 640px) {
-  .lf-ph[data-deciding="true"][data-phase="move"] .lf-ph-board { display: none; }
+  .lf-ph[data-deciding="true"][data-phase="move"] :is(.lf-ph-board, .lf-event),
+  .lf-ph[data-tab="deals"] .lf-event { display: none; }
 }
