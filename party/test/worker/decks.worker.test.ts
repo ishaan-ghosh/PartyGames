@@ -200,6 +200,15 @@ describe("deck library API", () => {
     }
   });
 
+  it("refuses the requests partyserver would answer with a stack trace", async () => {
+    const long = await SELF.fetch(`https://party.test/parties/room/BCDF?_pk=${"x".repeat(300)}`, { headers: { Upgrade: "websocket" } });
+    const props = await SELF.fetch("https://party.test/parties/room/BCDF", { headers: { "x-partykit-props": "{bad" } });
+    for (const res of [long, props]) {
+      expect(res.status).toBe(400);
+      expect(await res.text()).toBe("Bad request");
+    }
+  });
+
   it("leaves the party route to the library closed", async () => {
     const res = await SELF.fetch("https://party.test/parties/deck-library/main");
     expect(res.status).toBe(404);

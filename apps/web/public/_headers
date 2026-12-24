@@ -1,0 +1,6 @@
+# Sent by Cloudflare with the site's files. Everything the site loads is its own. React and the games set
+# inline styles; the avatars and the icon are data: images; pdf.js runs in a worker.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://games.ishaan.ink; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
