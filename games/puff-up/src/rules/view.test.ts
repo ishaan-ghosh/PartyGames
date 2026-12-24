@@ -1,3 +1,4 @@
+import { Rng } from "@party/shared";
 import { describe, expect, it } from "vitest";
 import { onPresence } from "./presence";
 import { nextTimerAt, onAnswer, onTimer } from "./round";
@@ -86,13 +87,17 @@ describe("the fuse stays secret", () => {
     return { numbers, keys };
   }
 
-  /** Plays a whole game, answering and voting at uneven moments, and calls `see` after every change. */
+  /**
+   * Plays a whole game, answering and voting at uneven moments, and calls `see` after every change. It
+   * fails if the game was too dull to prove anything: no answers, strikes, deep cuts or refusals.
+   */
   function playGame(seed: number, n: number, see: (s: PuffState, now: number) => void): void {
     const s = start({ n, seed });
     let now = T0;
     let word = 0;
-    let rand = seed;
-    const roll = (k: number) => (rand = (rand * 1103515245 + 12345) & 0x7fffffff) % k;
+    const dice = new Rng(seed + 1);
+    const roll = (k: number) => dice.int(k);
+    const seen = { answers: 0, struck: 0, deep: 0, refused: 0 };
     see(s, now);
     for (let step = 0; step < 3_000 && s.phase !== "over"; step++) {
       const due = nextTimerAt(s)!;
@@ -102,16 +107,24 @@ describe("the fuse stays secret", () => {
         onTimer(s, now);
       } else {
         now = act;
-        if (roll(6) === 0) onAnswer(s, s.holderId!, s.answers[0]?.text ?? "word", now);
+        if (roll(6) === 0 && s.answers.length > 0) onAnswer(s, s.holderId!, s.answers[0]!.text, now);
         else say(s, `${"abcdefghij"[word % 10]}${"klmnopqrst"[Math.floor(word++ / 10) % 10]}${step}`, now);
         // Some of these are refused (their own answer, the same vote twice); that's part of a game.
         const last = s.answers.at(-1)!;
         const cast = roll(4);
-        if (cast < 2) for (const p of s.players) if (roll(2) === 0) onVote(s, p.id, last.id, cast === 0 ? "nope" : "nice", now);
+        if (cast < 2) for (const p of s.players) if (roll(3) > 0) onVote(s, p.id, last.id, cast === 0 ? "nope" : "nice", now);
       }
+      seen.answers = Math.max(seen.answers, s.answers.length);
+      if (s.answers.some((a) => a.struck)) seen.struck++;
+      if (s.answers.some((a) => a.deep)) seen.deep++;
+      if (Object.keys(s.refused).length > 0) seen.refused++;
       see(s, now);
     }
     expect(s.phase).toBe("over");
+    expect(seen.answers).toBeGreaterThan(5);
+    expect(seen.struck).toBeGreaterThan(0);
+    expect(seen.refused).toBeGreaterThan(0);
+    if (n > 2) expect(seen.deep).toBeGreaterThan(0);
   }
 
   it("in seeded games: no view has a time, a fuse, a seed or a key named like one", () => {
