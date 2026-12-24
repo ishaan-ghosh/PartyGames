@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@party/doodle-dash": "workspace:*",
+    "@party/fill-me-in": "workspace:*",
     "@party/shared": "workspace:*",
     "partyserver": "^0.5.10"
   },

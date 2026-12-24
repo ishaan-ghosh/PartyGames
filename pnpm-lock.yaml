@@ -39,6 +39,9 @@ importers:
       '@party/doodle-dash':
         specifier: workspace:*
         version: link:../../games/doodle-dash
+      '@party/fill-me-in':
+        specifier: workspace:*
+        version: link:../../games/fill-me-in
       '@party/shared':
         specifier: workspace:*
         version: link:../../shared
@@ -86,11 +89,26 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  games/fill-me-in:
+    dependencies:
+      '@party/shared':
+        specifier: workspace:*
+        version: link:../../shared
+      '@party/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   party:
     dependencies:
       '@party/doodle-dash':
         specifier: workspace:*
         version: link:../games/doodle-dash
+      '@party/fill-me-in':
+        specifier: workspace:*
+        version: link:../games/fill-me-in
       '@party/shared':
         specifier: workspace:*
         version: link:../shared

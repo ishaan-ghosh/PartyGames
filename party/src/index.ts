@@ -4,6 +4,7 @@ import type { Env } from "./env";
 import { isAllowedPartyPath } from "./routes";
 
 export { Room } from "./room";
+export { DeckLibrary } from "./deck-library";
 
 async function createRoom(env: Env): Promise<Response> {
   for (let attempt = 0; attempt < 8; attempt++) {

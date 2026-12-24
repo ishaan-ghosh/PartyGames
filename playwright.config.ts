@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { TEST_DECKS_KEY } from "./e2e/test-key";
 
 export default defineConfig({
   testDir: "e2e",
@@ -14,7 +15,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     // Production-like: built web app served by the real Worker + Durable Objects.
-    command: "pnpm build && pnpm --filter @party/server exec wrangler dev --port 8787",
+    command: `pnpm build && pnpm --filter @party/server exec wrangler dev --port 8787 --var DECKS_EDIT_KEY:${TEST_DECKS_KEY}`,
     url: "http://localhost:8787",
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
