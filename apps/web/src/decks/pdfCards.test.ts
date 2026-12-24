@@ -18,6 +18,15 @@ describe("cardsFromPages", () => {
     expect(cardsFromPages([page])).toEqual([{ page: 1, cards: ["Answer 1 goes on.", "Answer 2.", "Answer 3.", "Answer 4 is also long."], prompts: false }]);
   });
 
+  it("joins the paragraphs of one card, but not two cards stacked closely", () => {
+    const line = (text: string, x: number, y: number): PdfText => ({ text, x, y, width: text.length * 6, size: 10 });
+    // Lines 12 apart; a blank line between paragraphs makes that 24; the next card starts 40 below.
+    const page = [line("Answer 1", 40, 700), line("goes on.", 40, 688), line("And on.", 40, 664), line("Answer 2.", 40, 624)];
+    expect(cardsFromPages([page])[0]!.cards).toEqual(["Answer 1 goes on. And on.", "Answer 2."]);
+    // Text that starts elsewhere isn't the card's next paragraph.
+    expect(cardsFromPages([[line("Answer 1.", 40, 700), line("Answer 2.", 60, 676)]])[0]!.cards).toEqual(["Answer 1.", "Answer 2."]);
+  });
+
   it("joins a line split into several runs, with spaces only where there is a gap", () => {
     const runs: PdfText[] = [
       { text: "Ans", x: 40, y: 700, width: 18, size: 13 },

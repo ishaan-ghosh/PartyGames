@@ -52,6 +52,11 @@ function toLines(items: readonly PdfText[]): Line[] {
   return lines;
 }
 
+/** Lines this close, in font sizes, are one paragraph. */
+const LINE_DROP = 1.8;
+/** Lines this close are paragraphs of one card if they start at the same x. Cards on a sheet are further apart. */
+const PARAGRAPH_DROP = 2.6;
+
 /** Lines stacked closely, overlapping sideways and alike in size are one block of text. */
 function toBlocks(lines: readonly Line[]): Block[] {
   const blocks: Block[] = [];
@@ -59,7 +64,8 @@ function toBlocks(lines: readonly Line[]): Block[] {
     const home = blocks.find((b) => {
       const last = b.lines.at(-1)!;
       const drop = last.y - line.y;
-      return drop > 0 && drop <= 1.8 * last.size && line.x < last.right && last.x < line.right && Math.abs(last.size - line.size) <= 0.25 * last.size;
+      const most = Math.abs(last.x - line.x) <= 0.5 * last.size ? PARAGRAPH_DROP : LINE_DROP;
+      return drop > 0 && drop <= most * last.size && line.x < last.right && last.x < line.right && Math.abs(last.size - line.size) <= 0.25 * last.size;
     });
     if (home) home.lines.push(line);
     else blocks.push({ lines: [line], size: line.size });
