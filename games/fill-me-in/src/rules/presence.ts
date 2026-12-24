@@ -20,8 +20,10 @@ export function onPresence(s: FillState, playerId: string, connected: boolean, n
   s.connected[playerId] = connected;
   if (connected) s.offlineSince[playerId] = null;
   else if (wasConnected || s.offlineSince[playerId] == null) s.offlineSince[playerId] = now;
-  // After a restart everyone is dropped one by one; whoever hadn't played yet keeps their turn.
-  if (s.phase === "play" && !connected && reason !== "restored" && playDone(s)) return endPlay(s, now);
+  // A restart drops everyone, one by one. Whoever hadn't played yet keeps their turn until they are back.
+  s.returning = (s.returning ?? []).filter((id) => id !== playerId);
+  if (reason === "restored" && wasConnected && s.phase === "play") s.returning.push(playerId);
+  if (s.phase === "play" && !connected && playDone(s)) return endPlay(s, now);
   if (s.phase === "paused") return beginRound(s, now);
   return s;
 }

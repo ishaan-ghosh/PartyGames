@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NEXT_GUARD_MS, REVEAL_STEP_MS } from "./constants";
 import { onPresence } from "./presence";
-import { judgeOf, onPick, onReveal, onTimer } from "./round";
+import { judgeOf, onPick, onReveal, onSkip, onTimer } from "./round";
 import { others, playCards, start } from "./testkit";
 
 describe("the judge's double tap", () => {
@@ -52,6 +52,29 @@ describe("a restart in the middle of play", () => {
       }
     });
   }
+
+  it("waits for players who aren't back yet, until they return, are kicked, or time runs out", () => {
+    let s = start({ n: 4 });
+    const [a, b, c] = others(s) as [string, string, string];
+    s = playCards(s, [a], 1_000);
+    for (const p of s.players) s = onPresence(s, p.id, false, 2_000, "restored");
+    for (const id of [judgeOf(s), a, b]) s = onPresence(s, id, true, 3_000);
+    s = playCards(s, [b], 4_000);
+    expect(s.phase).toBe("play");
+
+    const kicked = onPresence(structuredClone(s), c, false, 5_000, "kicked");
+    expect(kicked.phase).toBe("reveal");
+    expect(onTimer(structuredClone(s), s.phaseEndsAt!).phase).toBe("reveal");
+    let next = onSkip(structuredClone(s), 5_000);
+    while (next.phase !== "play") next = onTimer(next, next.phaseEndsAt!);
+    const here = others(next).filter((id) => id !== c);
+    expect(playCards(next, here, next.phaseEndsAt! - 1_000).phase).toBe("reveal"); // the next round doesn't wait
+
+    s = onPresence(s, c, true, 5_000);
+    expect(s.phase).toBe("play");
+    expect(onPresence(structuredClone(s), c, false, 6_000).phase).toBe("reveal"); // now they really left
+    expect(playCards(s, [c], 6_000).plays).toHaveLength(3);
+  });
 
   it("still ends play early when the last player to answer really leaves", () => {
     let s = start({ n: 4 });

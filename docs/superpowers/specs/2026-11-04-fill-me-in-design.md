@@ -353,6 +353,10 @@ aren't skewed by the wait.
 room-core's kick case passes it; disconnects don't. Doodle Dash ignores it. Fill Me In uses it to skip a
 kicked judge's rounds at once (§2 Judge offline).
 
+A second reason, `"restored"`, means the room itself restarted and dropped everyone. Play then waits for
+those players until they return, are kicked, or time runs out. If anyone's socket survived, the room only
+hibernated, and the drop is an ordinary disconnect without a reason.
+
 ### Saving the game's cards
 
 The kept cards (§2 Cards) go in the game state, but `splitSave` moves them into parts of at most 500

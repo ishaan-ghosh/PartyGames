@@ -124,6 +124,7 @@ function toOver(s: FillState): FillState {
  * re-checks a paused game: call it on every presence change and end-check timer while paused.
  */
 export function beginRound(s: FillState, now: number): FillState {
+  s.returning = []; // whoever isn't back by now doesn't hold up the next round
   clearRound(s);
   if (s.round >= s.rounds) return toPodium(s, now);
   if (connectedCount(s) < MIN_CONNECTED) {
@@ -196,11 +197,12 @@ export function cleanWriteIn(raw: string): string | null {
   return n >= 1 && n <= WRITE_IN_MAX ? text : null;
 }
 
-/** At least one answer is in, and every connected non-judge player has played. */
+/** At least one answer is in, and every non-judge player who is connected, or due back after a restart, has played. */
 export function playDone(s: FillState): boolean {
   if (s.plays.length === 0) return false;
   const judge = judgeOf(s);
-  return s.players.every((p) => p.id === judge || !s.connected[p.id] || s.plays.some((x) => x.playerId === p.id));
+  const here = (id: string) => s.connected[id] || s.returning?.includes(id);
+  return s.players.every((p) => p.id === judge || !here(p.id) || s.plays.some((x) => x.playerId === p.id));
 }
 
 export function onPlay(s: FillState, playerId: string, answers: PlayEntry[], now: number): Result {
@@ -290,6 +292,7 @@ export function onBet(s: FillState, playerId: string, answerId: string): Result 
   const pos = answerPos(s, answerId);
   if (pos === null || pos >= s.revealed) return refuse(s, "bad_answer");
   if (authorAt(s, pos) === playerId) return refuse(s, "own_answer");
+  if (s.bets[playerId] === pos) return refuse(s, "same_bet"); // nothing to save or send
   s.bets[playerId] = pos;
   return { state: s };
 }

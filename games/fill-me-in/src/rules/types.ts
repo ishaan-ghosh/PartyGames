@@ -57,6 +57,8 @@ export interface FillState {
   connected: Record<string, boolean>;
   /** When each player went offline; null while connected. A kick keeps an earlier drop time. */
   offlineSince: Record<string, number | null>;
+  /** Players a restart dropped during this Play who aren't back yet. Play waits for them. Missing in older saves. */
+  returning?: string[];
   /** Kicked players: offline for good, still on the scoreboard. */
   kicked: string[];
   /** The kept cards (spec §2 Cards). splitSave moves them into parts; empty in the room record. */

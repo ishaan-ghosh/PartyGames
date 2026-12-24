@@ -200,8 +200,11 @@ export class RoomCore {
       // Only for players who went offline just now: telling the game again about someone long gone
       // would restart its grace timers (e.g. Doodle Dash's drawer skip) on every wake.
       if (this.s.phase === "playing") {
+        // A restart drops everyone. If anyone's socket survived, the room only slept, and this is an
+        // ordinary disconnect: the close that woke it.
+        const reason = this.connected().length === 0 ? "restored" : undefined;
         for (const m of this.s.members) {
-          if (m.kind === "player" && dropped.has(m.id)) this.s.gameState = this.game.onPresence(this.s.gameState, m.id, false, restore.now, "restored");
+          if (m.kind === "player" && dropped.has(m.id)) this.s.gameState = this.game.onPresence(this.s.gameState, m.id, false, restore.now, reason);
         }
         this.checkOver();
       }
@@ -562,10 +565,13 @@ export class RoomCore {
         s.settings = game.defaultSettings;
         break;
       }
-      case "updateSettings":
+      case "updateSettings": {
         if (s.phase !== "lobby") return NO;
+        const before = JSON.stringify(s.settings);
         s.settings = this.game.parseSettings(cmd.settings, s.settings);
+        if (JSON.stringify(s.settings) === before) return NO;
         break;
+      }
       case "start": {
         // A second Start while one waits for content is ignored, without an error.
         if (s.phase !== "lobby" || this.starting) return NO;

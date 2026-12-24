@@ -233,6 +233,7 @@ describe("betting", () => {
     const choices = [0, 1, 2].filter((p) => p !== posOf(s, "p3"));
     onBet(s, "p3", String(choices[0]));
     onBet(s, "p3", String(choices[1]));
+    expect(onBet(s, "p3", String(choices[1]))).toMatchObject({ rejected: "same_bet", quiet: true });
     expect(s.bets.p3).toBe(choices[1]);
     onPick(s, "p1", "0", 10_000);
     expect(onBet(s, "p3", String(choices[0])).rejected).toBe("wrong_phase");

@@ -1274,6 +1274,15 @@ describe("RoomCore: Start for a game with content", () => {
   });
 });
 
+describe("RoomCore: settings that change nothing", () => {
+  it("neither saves nor broadcasts them", () => {
+    const h = setup();
+    h.screen("s1", { hostKey: "HOSTKEY" });
+    const { settings } = h.core.serialize();
+    expect(h.host("s1", { cmd: "updateSettings", settings: settings as never }, 10).persist).toBe(false);
+  });
+});
+
 describe("RoomCore: kick reason", () => {
   it("tells the game who was kicked and who a restart dropped, and gives no reason for a disconnect", () => {
     const h = setup({ game: reasonGame });
@@ -1290,9 +1299,15 @@ describe("RoomCore: kick reason", () => {
     expect(reasons[h.id("c1")]).toBeUndefined();
 
     const out2: Outbox = { send: () => {}, close: () => {} };
-    const restored = new RoomCore("ABCD", h.deps, out2, { saved: h.core.serialize(), now: 5_000, live: new Set(["s1"]) });
-    const after = (restored.serialize().gameState as CState).reasons!;
-    expect(Object.keys(after)).toContain(h.id("c3")); // dropped at restore
-    expect(after[h.id("c3")]).toBe("restored");
+    const reopen = (live: string[]) => {
+      const core = new RoomCore("ABCD", h.deps, out2, { saved: h.core.serialize(), now: 5_000, live: new Set(live) });
+      return (core.serialize().gameState as CState).reasons!;
+    };
+    const restarted = reopen(["stranger"]); // an open socket that never said hello is nobody
+    expect(restarted[h.id("c3")]).toBe("restored");
+    // The TV's socket survived, so the room only slept: Cy closed their phone, which woke it.
+    const woken = reopen(["s1"]);
+    expect(Object.keys(woken)).toContain(h.id("c3"));
+    expect(woken[h.id("c3")]).toBeUndefined();
   });
 });
