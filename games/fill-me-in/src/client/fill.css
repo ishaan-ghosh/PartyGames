@@ -72,6 +72,10 @@ button.fmi-tile:focus-visible { outline: 3px solid var(--focus); outline-offset:
 .fmi-score-row.judge { box-shadow: inset 0 0 0 2px var(--pink); }
 .fmi-score-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fmi-score-num { font-weight: 700; font-size: 1.3rem; }
+/* Phones-only scoreboard: one row that scrolls sideways, so the hand keeps the height. */
+.fmi-scores-compact, .fmi-scores-compact.fmi-scores-many { flex: none; display: flex; gap: var(--space-2); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 2px; }
+.fmi-scores-compact::-webkit-scrollbar { display: none; }
+.fmi-scores-compact .fmi-score-row { flex: 1 0 auto; max-width: 60%; border-radius: 999px; }
 .fmi-scores-compact .fmi-score-row, .fmi-scores-many .fmi-score-row { padding: var(--space-1) var(--space-3); font-size: 0.95rem; }
 .fmi-scores-compact .fmi-score-num, .fmi-scores-many .fmi-score-num { font-size: 1.05rem; }
 

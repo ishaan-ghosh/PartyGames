@@ -21,7 +21,8 @@
 .fmi-ph-round { font: 600 1rem var(--font-display); color: var(--text-dim); }
 .fmi-ph-myscore { font: 700 1.3rem var(--font-display); }
 .fmi-ph-spectator { flex: none; margin: 0; padding: var(--space-3); border-radius: var(--radius); background: var(--bg-raised-2); text-align: center; font: 600 1rem var(--font-display); }
-.fmi-ph-prompt { flex: none; max-height: 30vh; max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; }
+/* The bottom padding leaves room for the card's 8px edge, which this scroll box would otherwise cut off. */
+.fmi-ph-prompt { flex: none; max-height: 30vh; max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 8px; }
 .fmi-ph-role { flex: none; margin: 0; color: var(--text-dim); font: 600 0.95rem var(--font-display); }
 .fmi-ph-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 
