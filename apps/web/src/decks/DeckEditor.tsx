@@ -1,6 +1,8 @@
 import { DECK_LIMITS } from "@party/shared";
 import { Button } from "@party/ui";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { cardsFromPages, deckTextFromPdf, formatPages, parsePages, type PdfPageCards } from "./pdfCards";
+import { readPdf } from "./pdfRead";
 import { countText, previewOf } from "./preview";
 
 export interface DeckEditorProps {
@@ -17,6 +19,10 @@ export function DeckEditor({ heading, hint, onSave, onCancel }: DeckEditorProps)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fileNote, setFileNote] = useState<string | null>(null);
+  /** Set after a PDF was read: its cards by page, and which pages are prompts (as typed). */
+  const [pdf, setPdf] = useState<{ name: string; pages: PdfPageCards[]; last: number } | null>(null);
+  const [promptPages, setPromptPages] = useState("");
+  const pagesOk = pdf === null || parsePages(promptPages, pdf.last) !== null;
   const preview = useMemo(() => (text.trim() ? previewOf(text) : null), [text]);
   // The editor opens above the list; on a phone the tapped row may be far below, so bring it into view.
   const formRef = useRef<HTMLFormElement>(null);
@@ -29,7 +35,10 @@ export function DeckEditor({ heading, hint, onSave, onCancel }: DeckEditorProps)
     const file = input.files?.[0];
     if (!file) return;
     setError(null);
-    if (file.size > DECK_LIMITS.fileBytes) {
+    setPdf(null);
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+      await pickPdf(file);
+    } else if (file.size > DECK_LIMITS.fileBytes) {
       setFileNote("That file is over 512 KB.");
     } else {
       try {
@@ -41,6 +50,33 @@ export function DeckEditor({ heading, hint, onSave, onCancel }: DeckEditorProps)
     }
     // So picking the same file again still fires a change.
     input.value = "";
+  }
+
+  async function pickPdf(file: File) {
+    setFileNote(`Reading ${file.name}…`);
+    try {
+      const read = await readPdf(file);
+      const pages = cardsFromPages(read);
+      if (pages.length === 0) {
+        setFileNote("No cards found. The PDF may hold pictures of text instead of text.");
+        return;
+      }
+      const name = file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").slice(0, DECK_LIMITS.nameMax).trim() || "New deck";
+      const prompts = pages.filter((p) => p.prompts).map((p) => p.page);
+      setPdf({ name, pages, last: read.length });
+      setPromptPages(formatPages(prompts));
+      setText(deckTextFromPdf(pages, prompts, name));
+      setFileNote(`Read ${file.name}. Check the cards below, then fill in the name, spice and credit lines.`);
+    } catch (err) {
+      console.error("PDF read failed", err);
+      setFileNote(err instanceof Error && err.message.startsWith("That PDF") ? err.message : "Couldn't read that PDF.");
+    }
+  }
+
+  /** Re-sorts the PDF's pages into prompts and answers. This rewrites the text, so it is a button, not a side effect of typing. */
+  function applyPages() {
+    const pages = pdf && parsePages(promptPages, pdf.last);
+    if (pdf && pages) setText(deckTextFromPdf(pdf.pages, pages, pdf.name));
   }
 
   async function submit(e: FormEvent) {
@@ -72,10 +108,23 @@ export function DeckEditor({ heading, hint, onSave, onCancel }: DeckEditorProps)
         />
       </label>
       <label>
-        Or pick a .txt file
-        <input data-testid="deck-file" type="file" accept=".txt,text/plain" onChange={pick} />
+        Or pick a .txt file, or a PDF of printable cards
+        <input data-testid="deck-file" type="file" accept=".txt,text/plain,.pdf,application/pdf" onChange={pick} />
       </label>
       {fileNote && <p className="deck-hint" data-testid="deck-file-note">{fileNote}</p>}
+
+      {pdf && (
+        <div className="deck-pdf" data-testid="deck-pdf">
+          <label>
+            Which pages are prompts?
+            <input data-testid="pdf-prompt-pages" value={promptPages} placeholder="1-3, 7" aria-invalid={!pagesOk} onChange={(e) => setPromptPages(e.target.value)} />
+          </label>
+          <Button variant="secondary" data-testid="pdf-apply" disabled={!pagesOk} onClick={applyPages}>Sort again</Button>
+          <p className="deck-hint">
+            {pagesOk ? "Sorting again replaces the text above, along with any edits." : `Use page numbers from 1 to ${pdf.last}, like 1-3, 7.`} The PDF stays on this device.
+          </p>
+        </div>
+      )}
 
       {preview && (
         <section className="deck-preview" data-testid="deck-preview" aria-live="polite">
@@ -93,6 +142,7 @@ export function DeckEditor({ heading, hint, onSave, onCancel }: DeckEditorProps)
           <p className="deck-hint" data-testid="preview-counts">
             {countText(preview.promptCount, "prompt")} · {countText(preview.answerCount, "answer")}
           </p>
+          {preview.credit && <p className="deck-hint" data-testid="preview-credit">Cards: {preview.credit}</p>}
           {preview.prompts.length > 0 && (
             <>
               <h3>First prompts</h3>

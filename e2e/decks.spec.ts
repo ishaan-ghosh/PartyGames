@@ -93,3 +93,41 @@ test("the /decks page adds, replaces, downloads and deletes a deck", async ({ pa
     }
   }
 });
+
+test("a PDF of printable cards becomes an editable deck, sorted into prompts and answers", async ({ page, browser, request }) => {
+  // A real PDF, printed by the browser: page 1 has white-on-black prompts, page 2 has answers.
+  const sheet = (cards: string[], dark: boolean) =>
+    `<section style="${dark ? "background:#000;color:#fff" : ""}">${cards.map((c) => `<div><p>${c}</p><small>Placeholder Footer</small></div>`).join("")}</section>`;
+  const prompts = Array.from({ length: 6 }, (_, i) => `Prompt number ${i + 1} is long enough to wrap and ends with __________.`);
+  const answers = Array.from({ length: 12 }, (_, i) => `Answer number ${i + 1} is also long enough to wrap.`);
+  const printer = await browser.newPage();
+  await printer.setContent(`<style>*{margin:0;box-sizing:border-box}section{display:grid;grid-template-columns:repeat(4,1fr);break-after:page;-webkit-print-color-adjust:exact}
+    div{height:180px;padding:14px;border:1px solid #888;font:700 15px Helvetica,Arial;display:flex;flex-direction:column;justify-content:space-between}small{font-size:7px}</style>
+    ${sheet(prompts, true)}${sheet(answers, false)}`);
+  const pdf = await printer.pdf({ format: "Letter", printBackground: true });
+  await printer.close();
+
+  const name = uniqueName("E2E PDF");
+  await page.goto("/decks");
+  await page.getByTestId("decks-key-input").fill(TEST_DECKS_KEY);
+  await page.getByTestId("decks-key-save").click();
+  await page.getByTestId("deck-add").click();
+  await page.getByTestId("deck-file").setInputFiles({ name: "placeholder_cards.pdf", mimeType: "application/pdf", buffer: pdf });
+  await expect(page.getByTestId("preview-counts")).toHaveText("6 prompts · 12 answers");
+  await expect(page.getByTestId("preview-prompt").first()).toHaveText("Prompt number 1 is long enough to wrap and ends with ___.");
+  await expect(page.getByTestId("pdf-prompt-pages")).toHaveValue("1");
+
+  // The guess can be corrected and put back.
+  await page.getByTestId("pdf-prompt-pages").fill("2");
+  await page.getByTestId("pdf-apply").click();
+  await expect(page.getByTestId("preview-counts")).toHaveText("12 prompts · 6 answers");
+  await page.getByTestId("pdf-prompt-pages").fill("1");
+  await page.getByTestId("pdf-apply").click();
+
+  const text = await page.getByTestId("deck-text").inputValue();
+  await page.getByTestId("deck-text").fill(text.replace(/^name: .*$/m, `name: ${name}`).replace(/^credit: .*$/m, "credit: Placeholder Author, CC BY 4.0"));
+  await page.getByTestId("deck-save").click();
+  const row = page.locator(`[data-testid="deck-row"][data-deck-name="${name}"]`);
+  await expect(row.getByTestId("deck-credit")).toHaveText("Cards: Placeholder Author, CC BY 4.0");
+  await deleteDeck(request, (await row.getAttribute("data-deck-id"))!);
+});

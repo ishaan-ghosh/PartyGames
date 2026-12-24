@@ -1,0 +1,58 @@
+import { parseDeck } from "@party/shared";
+import { describe, expect, it } from "vitest";
+import { cardsFromPages, deckTextFromPdf, formatPages, parsePages, type PdfText } from "./pdfCards";
+
+/** A card cell: its lines from the top down, then a small footer, as printable sheets have. */
+function cell(col: number, row: number, lines: string[], footer = "Placeholder Footer"): PdfText[] {
+  const x = 40 + col * 140;
+  const top = 700 - row * 140;
+  return [
+    ...lines.map((text, i) => ({ text, x, y: top - i * 16, width: text.length * 6, size: 13 })),
+    { text: footer, x: x + 10, y: top - 110, width: 50, size: 5 },
+  ];
+}
+
+describe("cardsFromPages", () => {
+  it("joins a card's lines, keeps neighbours apart, and drops footers", () => {
+    const page = [...cell(0, 0, ["Answer 1", "goes on."]), ...cell(1, 0, ["Answer 2."]), ...cell(0, 1, ["Answer 3."]), ...cell(1, 1, ["Answer 4", "is also", "long."])];
+    expect(cardsFromPages([page])).toEqual([{ page: 1, cards: ["Answer 1 goes on.", "Answer 2.", "Answer 3.", "Answer 4 is also long."], prompts: false }]);
+  });
+
+  it("joins a line split into several runs, with spaces only where there is a gap", () => {
+    const runs: PdfText[] = [
+      { text: "Ans", x: 40, y: 700, width: 18, size: 13 },
+      { text: "wer", x: 58, y: 700, width: 18, size: 13 },
+      { text: "one.", x: 80, y: 700, width: 24, size: 13 },
+    ];
+    expect(cardsFromPages([runs])[0]!.cards).toEqual(["Answer one."]);
+  });
+
+  it("marks a page with blanks as prompts and writes any blank as three underscores", () => {
+    const prompts = [...cell(0, 0, ["Prompt 1", "__________."]), ...cell(1, 0, ["_ _ _ _ then", "Prompt 2?"]), ...cell(2, 0, ["Prompt 3 has no blank."])];
+    const [first, second] = cardsFromPages([prompts, cell(0, 0, ["Answer 1."])]);
+    expect(first).toEqual({ page: 1, cards: ["Prompt 1 ___.", "___ then Prompt 2?", "Prompt 3 has no blank."], prompts: true });
+    expect(second).toMatchObject({ page: 2, prompts: false });
+  });
+
+  it("leaves out pick marks, small print and pages without cards", () => {
+    const page = [...cell(0, 0, ["Prompt 1 ___ and ___."], "Small print A"), { text: "PICK 2", x: 120, y: 590, width: 30, size: 11 }];
+    expect(cardsFromPages([[], page])).toEqual([{ page: 2, cards: ["Prompt 1 ___ and ___."], prompts: true }]);
+  });
+});
+
+describe("page lists", () => {
+  it("formats and reads ranges", () => {
+    expect(formatPages([7, 1, 2, 3])).toBe("1-3, 7");
+    expect(parsePages("1-3, 7", 9)).toEqual([1, 2, 3, 7]);
+    expect(parsePages("", 9)).toEqual([]);
+    for (const bad of ["x", "0", "3-1", "10", "1-", "1 2"]) expect(parsePages(bad, 9), bad).toBeNull();
+  });
+});
+
+describe("deckTextFromPdf", () => {
+  it("makes text the deck parser accepts, with prompts from the chosen pages", () => {
+    const pages = [{ page: 1, cards: ["Prompt 1 ___."], prompts: true }, { page: 2, cards: ["#1 Answer.", "Answer 2."], prompts: false }];
+    const p = parseDeck(deckTextFromPdf(pages, [1], "Placeholder Deck").replace("credit: ", "credit: Placeholder Author"));
+    expect(p).toMatchObject({ name: "Placeholder Deck", credit: "Placeholder Author", prompts: ["Prompt 1 ___."], answers: ["1 Answer.", "Answer 2."], deckErrors: [], lineErrorCount: 0 });
+  });
+});
