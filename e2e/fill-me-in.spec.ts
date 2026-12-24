@@ -324,3 +324,106 @@ test("a refused Start tells the host why, and the reason stays through room upda
     await deleteDeck(request, deckId);
   }
 });
+
+// ── Eight players: the layouts have to hold with a full room ─────────────
+
+const CROWD = ["Ana", "Ben", "Cy", "Dee", "Eli", "Fay", "Gus", "Hana"];
+
+/** Placeholder cards about as long as real ones: prompts that wrap on a phone, answers of a line or two. */
+function longDeckText(name: string): string {
+  const prompts = Array.from({ length: 10 }, (_, i) => `Placeholder prompt number ${i + 1} is this long so that it wraps onto more lines, and then it ends with ___.`);
+  const answers = Array.from({ length: 80 }, (_, i) => `Placeholder answer number ${i + 1}, about as long as usual.`);
+  return [`name: ${name}`, "spice: mild", "[prompts]", ...prompts, "[answers]", ...answers].join("\n");
+}
+
+/** How many of these a finger could hit: the element's middle is on screen and nothing covers it. */
+async function tappable(page: Page, testId: string): Promise<number> {
+  return page.getByTestId(testId).evaluateAll((els) =>
+    els.filter((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return hit !== null && (el === hit || el.contains(hit));
+    }).length);
+}
+
+test("phones-only with eight players on small phones: the hand and the judge's buttons can be tapped", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  const deckId = await createDeck(request, longDeckText(uniqueName("E2E Crowd")));
+  try {
+    const small = { viewport: { width: 375, height: 664 } };
+    const host = await (await browser.newContext({ ...phoneDevice(browser), ...small })).newPage();
+    await host.goto("/");
+    await host.getByTestId("host-phone").click();
+    await host.getByTestId("name-input").fill(CROWD[0]!);
+    await host.getByTestId("join-submit").click();
+    await expect(host.getByTestId("phone-lobby")).toBeVisible();
+    const code = new URL(host.url()).pathname.split("/").pop()!;
+    const guests = await Promise.all(CROWD.slice(1).map((n) => joinPhone(browser, code, n, small)));
+    await chooseFillMeIn(host, deckId);
+    await host.getByTestId("start-game").click();
+    const first = guests[0]!;
+    await expect(root(first)).toHaveAttribute("data-phase", "play");
+    await shot(first, "crowd-phone-play");
+    expect(await tappable(first, "hand-card")).toBeGreaterThanOrEqual(4);
+    expect(await tappable(first, "write-in-open")).toBe(1);
+    expect(await tappable(first, "play-submit")).toBe(1);
+    await Promise.all(guests.map(playFirstCard));
+    await expect(root(host)).toHaveAttribute("data-phase", "reveal");
+    await shot(host, "crowd-phone-judge");
+    expect(await tappable(host, "judge-next")).toBe(1);
+    await revealAll(host);
+    await shot(host, "crowd-phone-pick");
+    expect(await tappable(host, "pick-answer")).toBeGreaterThanOrEqual(1);
+    await pick(host);
+    await expect(root(first)).toHaveAttribute("data-phase", "score");
+  } finally {
+    await deleteDeck(request, deckId);
+  }
+});
+
+test("a 720p TV with eight players shows every answer, author and place", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  const deckId = await createDeck(request, longDeckText(uniqueName("E2E TV")));
+  try {
+    const { screen, code } = await hostScreen(browser);
+    const phones: Page[] = [];
+    for (const n of CROWD) phones.push(await joinPhone(browser, code, n));
+    await chooseFillMeIn(screen, deckId);
+    await screen.getByTestId("start-game").click();
+    const [judge, ...rest] = phones as [Page, ...Page[]];
+    await expect(root(rest[0]!)).toHaveAttribute("data-phase", "play");
+    await Promise.all(rest.map(playFirstCard));
+    await revealAll(judge);
+
+    const tv = screen.getByTestId("fmi-screen");
+    /** Everything with this id sits inside the screen, above the host's buttons. */
+    const inside = async (testId: string, count: number) => {
+      await expect(screen.getByTestId(testId)).toHaveCount(count);
+      await expect(async () => {
+        const boxes = await screen.getByTestId(testId).evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom })));
+        for (const b of boxes) {
+          expect(b.top).toBeGreaterThanOrEqual(0);
+          expect(b.bottom).toBeLessThanOrEqual(720 - 36 - 48);
+        }
+      }).toPass({ timeout: 4_000 });
+    };
+    await expect(tv).toHaveAttribute("data-phase", "pick");
+    await inside("screen-answer", 6); // the newest of the seven is in the prompt
+    await shot(screen, "crowd-tv-pick");
+    await pick(judge);
+    await expect(tv).toHaveAttribute("data-phase", "score");
+    await inside("screen-answer", 7);
+    await inside("answer-author", 7);
+    await shot(screen, "crowd-tv-score");
+
+    // Skip to the end: each round is skipped, then its notice.
+    await expect(async () => {
+      if ((await tv.getAttribute("data-phase")) !== "podium") await screen.getByTestId("host-skip").click({ timeout: 1_000 });
+      await expect(tv).toHaveAttribute("data-phase", "podium", { timeout: 60 });
+    }).toPass({ timeout: 20_000, intervals: [20] });
+    await inside("podium-place", 8);
+    await shot(screen, "crowd-tv-podium");
+  } finally {
+    await deleteDeck(request, deckId);
+  }
+});

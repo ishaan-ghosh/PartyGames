@@ -179,6 +179,10 @@ function PlayPanel({ p, picks, setPicks, send, composing, blanks }: {
       setProblem(checked.reason === "empty" ? "Write something first." : "That's too long. Keep it to 80 characters.");
       return;
     }
+    if (!writeInFits) {
+      setProblem("Every blank is filled. Tap a picked card to take it out first.");
+      return;
+    }
     setPicks(addWriteIn(picks, checked.text, blanks, you.writeInsLeft));
     setDraft("");
     setWriting(false);
@@ -275,6 +279,9 @@ function RevealPanel({ p, send, judging }: { p: GameClientProps<FillView>; send:
   const autoSecs = useSecondsLeft(view.phase === "reveal" ? view.nextRevealAt : null, serverNow);
   // The server refuses Next for NEXT_GUARD_MS after a reveal, so keep the button off until it would work.
   const guarded = useBefore(view.nextRevealAt === null ? null : view.nextRevealAt - REVEAL_STEP_MS + NEXT_GUARD_MS, serverNow);
+  // In the pick, the countdown started at the last reveal.
+  const pickOpensAt = view.phase === "pick" && view.deadline !== null && view.deadlineMs !== null ? view.deadline - view.deadlineMs + NEXT_GUARD_MS : null;
+  const pickGuarded = useBefore(pickOpensAt, serverNow);
   const latest = latestAnswer(view.revealed);
   const betNote = `${view.betCount} bet so far`;
 
@@ -307,7 +314,7 @@ function RevealPanel({ p, send, judging }: { p: GameClientProps<FillView>; send:
           {[...view.revealed].reverse().map((a) => (
             <li key={a.id}>
               <AnswerTile parts={a.parts} testId="judge-answer" answerId={a.id}>
-                <Button size="lg" data-testid="pick-answer" data-answer-id={a.id} disabled={pickBusy} onClick={() => { markPick(); send({ t: "pick", answerId: a.id }); }}>
+                <Button size="lg" data-testid="pick-answer" data-answer-id={a.id} disabled={pickBusy || pickGuarded} onClick={() => { markPick(); send({ t: "pick", answerId: a.id }); }}>
                   Pick this one
                 </Button>
               </AnswerTile>

@@ -1293,6 +1293,6 @@ describe("RoomCore: kick reason", () => {
     const restored = new RoomCore("ABCD", h.deps, out2, { saved: h.core.serialize(), now: 5_000, live: new Set(["s1"]) });
     const after = (restored.serialize().gameState as CState).reasons!;
     expect(Object.keys(after)).toContain(h.id("c3")); // dropped at restore
-    expect(after[h.id("c3")]).toBeUndefined();
+    expect(after[h.id("c3")]).toBe("restored");
   });
 });

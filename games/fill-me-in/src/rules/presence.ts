@@ -6,7 +6,7 @@ import type { FillState } from "./types";
  * aren't seated (late joiners) are ignored. While paused, every change re-runs the round-start check:
  * it resumes at 3 connected, ends the game once nothing is playable, and re-arms the end-check timer.
  */
-export function onPresence(s: FillState, playerId: string, connected: boolean, now: number, reason?: "kicked"): FillState {
+export function onPresence(s: FillState, playerId: string, connected: boolean, now: number, reason?: "kicked" | "restored"): FillState {
   if (!(playerId in s.connected) || s.kicked.includes(playerId)) return s;
   // The room doesn't run due timers first. Catch up, as onAction does: a judge who returns after
   // the crowd-pick time (but before the alarm ran) is too late, and the crowd pick stands.
@@ -20,7 +20,8 @@ export function onPresence(s: FillState, playerId: string, connected: boolean, n
   s.connected[playerId] = connected;
   if (connected) s.offlineSince[playerId] = null;
   else if (wasConnected || s.offlineSince[playerId] == null) s.offlineSince[playerId] = now;
-  if (s.phase === "play" && !connected && playDone(s)) return endPlay(s, now);
+  // After a restart everyone is dropped one by one; whoever hadn't played yet keeps their turn.
+  if (s.phase === "play" && !connected && reason !== "restored" && playDone(s)) return endPlay(s, now);
   if (s.phase === "paused") return beginRound(s, now);
   return s;
 }

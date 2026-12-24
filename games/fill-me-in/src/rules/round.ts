@@ -299,6 +299,9 @@ export function onPick(s: FillState, playerId: string, answerId: string, now: nu
   if (playerId !== judgeOf(s)) return refuse(s, "not_judge");
   const pos = answerPos(s, answerId);
   if (pos === null) return refuse(s, "bad_answer");
+  // "Pick this one" appears where Next was, so a double tap (or a Next racing the auto-reveal) would
+  // pick the answer that has only just appeared, before anyone could bet on it.
+  if (s.lastRevealAt !== null && now - s.lastRevealAt < NEXT_GUARD_MS) return refuse(s, "too_soon");
   s.winner = pos;
   s.crowd = false;
   return { state: toScore(s, now) };

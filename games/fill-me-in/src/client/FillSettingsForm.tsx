@@ -1,9 +1,13 @@
 import { Button, type SettingsFormProps } from "@party/ui";
+import { useEffect, useState } from "react";
 import { JUDGE_TURNS, PLAY_TIMES, WRITE_INS } from "../rules/constants";
 import { parseSettings } from "../rules/settings";
 import type { FillSettings } from "../rules/types";
 import { chosenDeckNames, countText, deckCredits, pickOption, toggleDeck } from "./decks";
 import { useDeckList } from "./useDeckList";
+
+/** How long an unanswered change stays on screen. */
+const DRAFT_MS = 3_000;
 
 /**
  * The host's settings: which decks, and how long and how many. It sits in the TV host panel and the
@@ -11,9 +15,24 @@ import { useDeckList } from "./useDeckList";
  * API and can fail or go stale; the form copes (spec §3, Review Focus 5) and never blocks the lobby.
  */
 export function FillSettingsForm({ settings, onChange, disabled }: SettingsFormProps<FillSettings>) {
-  const s = parseSettings(settings);
+  const server = parseSettings(settings);
+  // What was tapped but not echoed back yet. Each change sends the whole settings, so a quick second
+  // tap must build on the first one, not on the server's last word.
+  const [draft, setDraft] = useState<FillSettings | null>(null);
+  const echoed = draft !== null && JSON.stringify(draft) === JSON.stringify(server);
+  useEffect(() => {
+    if (!draft) return;
+    if (echoed) return setDraft(null);
+    const id = setTimeout(() => setDraft(null), DRAFT_MS); // refused or lost: show what the room has
+    return () => clearTimeout(id);
+  }, [draft, echoed]);
+  const s = draft ?? server;
   const list = useDeckList();
-  const set = (patch: Partial<FillSettings>) => onChange({ ...s, ...patch });
+  const set = (patch: Partial<FillSettings>) => {
+    const next = parseSettings({ ...s, ...patch });
+    setDraft(next);
+    onChange(next);
+  };
   const decks = list.decks;
   const allIds = decks ? decks.map((d) => d.id) : [];
   const chosen = chosenDeckNames(s.decks, decks);

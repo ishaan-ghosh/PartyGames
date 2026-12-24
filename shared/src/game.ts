@@ -67,8 +67,12 @@ export interface GameModule<S, A, Settings> {
   onAction(state: S, playerId: string, action: A, now: number): ActionResult<S>;
   onTimer(state: S, now: number): S;
   nextTimerAt(state: S): number | null;
-  /** `reason` is "kicked" when the host removed the player (offline for good); disconnects leave it out. */
-  onPresence(state: S, playerId: string, connected: boolean, now: number, reason?: "kicked"): S;
+  /**
+   * `reason` is "kicked" when the host removed the player (offline for good), and "restored" when the
+   * room itself restarted and dropped everyone at once: they are likely back in a moment, so don't end
+   * anything early because nobody is here. Ordinary disconnects leave it out.
+   */
+  onPresence(state: S, playerId: string, connected: boolean, now: number, reason?: "kicked" | "restored"): S;
   onSkip(state: S, now: number): S;
   view(state: S, viewer: Viewer): unknown;
   /**

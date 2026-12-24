@@ -1,5 +1,6 @@
 import type { GameClientProps } from "@party/ui";
 import type { FillView, ViewPlayer } from "../rules/types";
+import { Fit } from "./Fit";
 import { AnswerTile, Countdown, NoticeCard, PausedCard, Podium, PromptCard, Scoreboard, nameOf } from "./parts";
 import { authorOf, bettorsOf, splitAnswers } from "./screenModel";
 import { useFillSounds } from "./useFillSounds";
@@ -63,66 +64,68 @@ export function FillScreen(p: GameClientProps<FillView>) {
       <main className="fmi-sc-main">
         {view.phase === "notice" && view.notice && <NoticeCard notice={view.notice} testId="screen-notice" />}
         {view.phase === "paused" && <PausedCard testId="screen-paused" />}
-        {view.phase === "podium" && <Podium view={view} testId="podium" />}
+        {view.phase === "podium" && <Fit><Podium view={view} testId="podium" /></Fit>}
 
         {inRound && view.prompt && (
-          <div className="fmi-sc-stage">
-            {view.phase === "score" && (
-              <div className="fmi-sc-verdict">
-                {result?.crowd && <span className="fmi-sc-crowd" data-testid="crowd-pick">Crowd pick</span>}
-                {current && winnerPlayer ? (
-                  <div className="fmi-sc-winner" data-testid="round-winner" role="status">
-                    <span className="fmi-sc-burst" aria-hidden />
-                    <Avatar player={winnerPlayer} className="fmi-sc-avatar-lg" />
-                    <strong>{winnerPlayer.name}</strong>
-                    <span className="fmi-sc-pts">+{result?.gained[winnerPlayer.id] ?? 0}</span>
-                  </div>
-                ) : (
-                  <span className="fmi-sc-nowinner" data-testid="no-winner">No winner</span>
-                )}
+          <Fit>
+            <div className="fmi-sc-stage">
+              {view.phase === "score" && (
+                <div className="fmi-sc-verdict">
+                  {result?.crowd && <span className="fmi-sc-crowd" data-testid="crowd-pick">Crowd pick</span>}
+                  {current && winnerPlayer ? (
+                    <div className="fmi-sc-winner" data-testid="round-winner" role="status">
+                      <span className="fmi-sc-burst" aria-hidden />
+                      <Avatar player={winnerPlayer} className="fmi-sc-avatar-lg" />
+                      <strong>{winnerPlayer.name}</strong>
+                      <span className="fmi-sc-pts">+{result?.gained[winnerPlayer.id] ?? 0}</span>
+                    </div>
+                  ) : (
+                    <span className="fmi-sc-nowinner" data-testid="no-winner">No winner</span>
+                  )}
+                </div>
+              )}
+
+              <div className="fmi-sc-drop" key={`${view.round}:${current?.id ?? "none"}:${view.phase === "score" ? "s" : "r"}`}>
+                <PromptCard text={view.prompt.text} blanks={view.prompt.blanks} parts={current?.parts} big testId="screen-prompt" />
               </div>
-            )}
 
-            <div className="fmi-sc-drop" key={`${view.round}:${current?.id ?? "none"}:${view.phase === "score" ? "s" : "r"}`}>
-              <PromptCard text={view.prompt.text} blanks={view.prompt.blanks} parts={current?.parts} big testId="screen-prompt" />
+              {(view.phase === "reveal" || view.phase === "pick") && (
+                <p className="fmi-sc-bets">
+                  {view.betting ? (
+                    <>🎲 <span data-testid="bet-count">{view.betCount}</span> of {view.players.length - 1} have bet</>
+                  ) : (
+                    view.revealed.length > 0 && <span data-testid="no-betting">No betting this round</span>
+                  )}
+                </p>
+              )}
+
+              {others.length > 0 && (
+                <ul className="fmi-sc-answers" aria-label="Answers">
+                  {others.map((a) => {
+                    const author = view.phase === "score" ? authorOf(view, a.id) : undefined;
+                    const bettors = view.phase === "score" ? bettorsOf(view, a.id) : [];
+                    const won = view.phase === "score" && result?.winnerId === a.id;
+                    return (
+                      <li key={a.id} className="fmi-sc-answer-cell" data-winner={String(won)}>
+                        <AnswerTile parts={a.parts} testId="screen-answer" answerId={a.id}>
+                          {author && (
+                            <span className="fmi-sc-by" data-testid="answer-author">
+                              <Avatar player={author} /> {author.name}
+                            </span>
+                          )}
+                          {bettors.length > 0 && (
+                            <span className="fmi-sc-bettors" aria-label={`Bets: ${bettors.map((b) => nameOf(view, b.id)).join(", ")}`}>
+                              {bettors.map((b) => <Avatar key={b.id} player={b} />)}
+                            </span>
+                          )}
+                        </AnswerTile>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
-
-            {(view.phase === "reveal" || view.phase === "pick") && (
-              <p className="fmi-sc-bets">
-                {view.betting ? (
-                  <>🎲 <span data-testid="bet-count">{view.betCount}</span> of {view.players.length - 1} have bet</>
-                ) : (
-                  view.revealed.length > 0 && <span data-testid="no-betting">No betting this round</span>
-                )}
-              </p>
-            )}
-
-            {others.length > 0 && (
-              <ul className="fmi-sc-answers" aria-label="Answers">
-                {others.map((a) => {
-                  const author = view.phase === "score" ? authorOf(view, a.id) : undefined;
-                  const bettors = view.phase === "score" ? bettorsOf(view, a.id) : [];
-                  const won = view.phase === "score" && result?.winnerId === a.id;
-                  return (
-                    <li key={a.id} className="fmi-sc-answer-cell" data-winner={String(won)}>
-                      <AnswerTile parts={a.parts} testId="screen-answer" answerId={a.id}>
-                        {author && (
-                          <span className="fmi-sc-by" data-testid="answer-author">
-                            <Avatar player={author} /> {author.name}
-                          </span>
-                        )}
-                        {bettors.length > 0 && (
-                          <span className="fmi-sc-bettors" aria-label={`Bets: ${bettors.map((b) => nameOf(view, b.id)).join(", ")}`}>
-                            {bettors.map((b) => <Avatar key={b.id} player={b} />)}
-                          </span>
-                        )}
-                      </AnswerTile>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+          </Fit>
         )}
 
         {view.phase === "score" && (

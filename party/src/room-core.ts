@@ -201,7 +201,7 @@ export class RoomCore {
       // would restart its grace timers (e.g. Doodle Dash's drawer skip) on every wake.
       if (this.s.phase === "playing") {
         for (const m of this.s.members) {
-          if (m.kind === "player" && dropped.has(m.id)) this.s.gameState = this.game.onPresence(this.s.gameState, m.id, false, restore.now);
+          if (m.kind === "player" && dropped.has(m.id)) this.s.gameState = this.game.onPresence(this.s.gameState, m.id, false, restore.now, "restored");
         }
         this.checkOver();
       }
