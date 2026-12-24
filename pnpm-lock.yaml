@@ -42,6 +42,12 @@ importers:
       '@party/fill-me-in':
         specifier: workspace:*
         version: link:../../games/fill-me-in
+      '@party/lofty':
+        specifier: workspace:*
+        version: link:../../games/lofty
+      '@party/puff-up':
+        specifier: workspace:*
+        version: link:../../games/puff-up
       '@party/shared':
         specifier: workspace:*
         version: link:../../shared
@@ -101,6 +107,40 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  games/lofty:
+    dependencies:
+      '@party/shared':
+        specifier: workspace:*
+        version: link:../../shared
+      '@party/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@react-three/fiber':
+        specifier: ^9.8.2
+        version: 9.8.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+
+  games/puff-up:
+    dependencies:
+      '@party/shared':
+        specifier: workspace:*
+        version: link:../../shared
+      '@party/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   party:
     dependencies:
       '@party/doodle-dash':
@@ -109,6 +149,12 @@ importers:
       '@party/fill-me-in':
         specifier: workspace:*
         version: link:../games/fill-me-in
+      '@party/lofty':
+        specifier: workspace:*
+        version: link:../games/lofty
+      '@party/puff-up':
+        specifier: workspace:*
+        version: link:../games/puff-up
       '@party/shared':
         specifier: workspace:*
         version: link:../shared

@@ -1,12 +1,11 @@
 import type { HostCommand, RoomSnapshot } from "@party/shared";
-import { PlayerChip, playSound } from "@party/ui";
+import { PlayerChip, hasWebGL, playSound } from "@party/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { focusAfterKick, kickablePlayers, pendingKick } from "../kick/kick";
 import { KickChipButton, KickConfirmDialog } from "../kick/KickDialogs";
 import { ErrorBoundary } from "../lib/ErrorBoundary";
 import { publicOrigin } from "../lib/origin";
-import { hasWebGL } from "../lib/webgl";
 import { HostPanel } from "./HostPanel";
 import { Results } from "./Results";
 import type { StartError } from "./startState";

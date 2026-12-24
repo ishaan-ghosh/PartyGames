@@ -12,6 +12,8 @@
   "dependencies": {
     "@party/doodle-dash": "workspace:*",
     "@party/fill-me-in": "workspace:*",
+    "@party/lofty": "workspace:*",
+    "@party/puff-up": "workspace:*",
     "@party/shared": "workspace:*",
     "@party/ui": "workspace:*",
     "@react-three/fiber": "^9.8.2",

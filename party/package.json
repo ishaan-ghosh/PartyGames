@@ -11,6 +11,8 @@
   "dependencies": {
     "@party/doodle-dash": "workspace:*",
     "@party/fill-me-in": "workspace:*",
+    "@party/lofty": "workspace:*",
+    "@party/puff-up": "workspace:*",
     "@party/shared": "workspace:*",
     "partyserver": "^0.5.10"
   },
