@@ -1,4 +1,4 @@
-import { countBlanks } from "@party/shared";
+import { cleanText, countBlanks } from "@party/shared";
 
 /** One run of text on a PDF page. PDF coordinates: x grows right, y grows up, both in points. */
 export interface PdfText {
@@ -25,6 +25,7 @@ interface Block { lines: Line[]; size: number }
 const REPEATED = 3;
 /** "Pick 2" or "Draw 2 Pick 3" printed on a card. */
 const INSTRUCTION = /^(?:(?:pick|draw)\s*\d+\s*)+$/i;
+const HAS_WORDS = /[\p{L}\p{N}]/u;
 
 function toLines(items: readonly PdfText[]): Line[] {
   const sorted = items.filter((i) => i.text.trim() !== "" && i.size > 0).sort((a, b) => b.y - a.y || a.x - b.x);
@@ -54,18 +55,46 @@ function toLines(items: readonly PdfText[]): Line[] {
 
 /** Lines this close, in font sizes, are one paragraph. */
 const LINE_DROP = 1.8;
-/** Lines this close are paragraphs of one card if they start at the same x. Cards on a sheet are further apart. */
+/** A blank line inside a card leaves at most this between its paragraphs. */
 const PARAGRAPH_DROP = 2.6;
 
-/** Lines stacked closely, overlapping sideways and alike in size are one block of text. */
-function toBlocks(lines: readonly Line[]): Block[] {
+/** How far `b` is below `a`, in font sizes, if they overlap sideways and are alike in size. Else null. */
+function dropTo(a: Line, b: Line): number | null {
+  const alike = b.x < a.right && a.x < b.right && Math.abs(a.size - b.size) <= 0.25 * a.size;
+  return alike && a.y > b.y ? (a.y - b.y) / a.size : null;
+}
+
+const sameLeft = (a: Line, b: Line) => Math.abs(a.x - b.x) <= 0.5 * a.size;
+
+/**
+ * Whether a paragraph-sized gap on this page is a blank line inside a card. If such gaps outnumber the
+ * wider ones, they are what separates the cards: a plain list, or a tight grid.
+ */
+function cardsHaveParagraphs(lines: readonly Line[]): boolean {
+  let paragraph = 0;
+  let wider = 0;
+  lines.forEach((line, i) => {
+    const next = lines.slice(i + 1).find((l) => sameLeft(line, l) && dropTo(line, l) !== null);
+    const drop = next ? dropTo(line, next)! : 0;
+    if (drop > PARAGRAPH_DROP) wider++;
+    else if (drop > LINE_DROP) paragraph++;
+  });
+  return paragraph <= wider;
+}
+
+/**
+ * Lines stacked closely, overlapping sideways and alike in size are one block of text. So are the
+ * paragraphs of one card, unless the lower one is an `extra`: a footer or a pick mark.
+ */
+function toBlocks(lines: readonly Line[], extra: (line: Line) => boolean): Block[] {
+  const paragraphs = cardsHaveParagraphs(lines.filter((l) => !extra(l)));
   const blocks: Block[] = [];
   for (const line of lines) {
     const home = blocks.find((b) => {
       const last = b.lines.at(-1)!;
-      const drop = last.y - line.y;
-      const most = Math.abs(last.x - line.x) <= 0.5 * last.size ? PARAGRAPH_DROP : LINE_DROP;
-      return drop > 0 && drop <= most * last.size && line.x < last.right && last.x < line.right && Math.abs(last.size - line.size) <= 0.25 * last.size;
+      const drop = dropTo(last, line);
+      if (drop === null) return false;
+      return drop <= LINE_DROP || (paragraphs && drop <= PARAGRAPH_DROP && sameLeft(last, line) && !extra(line));
     });
     if (home) home.lines.push(line);
     else blocks.push({ lines: [line], size: line.size });
@@ -81,7 +110,8 @@ function blockText(b: Block): string {
   return b.lines
     .map((l) => l.text.trim())
     .join(" ")
-    .replace(/(?<!_)_{1,2}(?:\s+_{1,2})+(?!_)/g, "___")
+    // No lookbehind: Safari before 16.4 can't parse one, and this file is in the script every phone loads.
+    .replace(/(^|[^_])_{1,2}(?:\s+_{1,2})+(?!_)/g, "$1___")
     .replace(/_{2,}/g, "___")
     .replace(/\s+/g, " ")
     .trim();
@@ -97,14 +127,19 @@ function median(ns: readonly number[]): number {
  * It is a best guess: the editor shows the result, and which pages are prompts can be changed.
  */
 export function cardsFromPages(pages: readonly (readonly PdfText[])[]): PdfPageCards[] {
-  const found = pages.map((items) => toBlocks(toLines(items)).map((b) => ({ text: blockText(b), size: b.size })));
+  const lines = pages.map(toLines);
+  const lineCount = new Map<string, number>();
+  for (const l of lines.flat()) lineCount.set(l.text.trim(), (lineCount.get(l.text.trim()) ?? 0) + 1);
+  // A line of only underscores may well repeat, and is part of its card.
+  const extra = ({ text }: Line) => INSTRUCTION.test(text.trim()) || (HAS_WORDS.test(text) && lineCount.get(text.trim())! >= REPEATED);
+  const found = lines.map((page) => toBlocks(page, extra).map((b) => ({ text: blockText(b), size: b.size })));
   const all = found.flat();
   const count = new Map<string, number>();
   for (const b of all) count.set(b.text, (count.get(b.text) ?? 0) + 1);
   const usual = median(all.filter((b) => count.get(b.text)! < REPEATED).map((b) => b.size));
   return found.flatMap((blocks, i) => {
     const cards = blocks
-      .filter((b) => count.get(b.text)! < REPEATED && b.size >= 0.7 * usual && !INSTRUCTION.test(b.text) && /[\p{L}\p{N}]/u.test(b.text))
+      .filter((b) => count.get(b.text)! < REPEATED && b.size >= 0.7 * usual && !INSTRUCTION.test(b.text) && HAS_WORDS.test(b.text))
       .map((b) => b.text);
     return cards.length ? [{ page: i + 1, cards, prompts: cards.some((c) => countBlanks(c) > 0) }] : [];
   });
@@ -140,7 +175,8 @@ export function parsePages(text: string, max: number): number[] | null {
 export function deckTextFromPdf(pages: readonly PdfPageCards[], promptPages: readonly number[], name: string): string {
   const isPrompt = new Set(promptPages);
   const cards = (prompts: boolean) => pages.filter((p) => isPrompt.has(p.page) === prompts).flatMap((p) => p.cards);
-  // The parser reads "# …" as a comment and "[…]" as a section, so no card is written as either.
-  const section = (list: string[]) => list.map((c) => c.replace(/^#+\s*/, "").replace(/^\[.*\]$/, "$&.")).filter(Boolean).join("\n");
+  // The parser reads "# …" as a comment and "[…]" as a section, so no card is written as either. Cleaned
+  // first, as the parser does, or a hidden character in front would get one past this.
+  const section = (list: string[]) => list.map((c) => cleanText(c).replace(/^#+\s*/, "").replace(/^\[.*\]$/, "$&.")).filter(Boolean).join("\n");
   return `name: ${name}\nspice: wild\ncredit: \n\n[prompts]\n${section(cards(true))}\n\n[answers]\n${section(cards(false))}\n`;
 }

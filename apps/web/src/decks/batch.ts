@@ -12,6 +12,10 @@ export interface BatchDeck {
   answers: string[];
   /** Cards left out because they were seen before. */
   repeated: number;
+  /** Cards the deck rules refuse: too long, or too many blanks. */
+  skipped: number;
+  /** Why this file can't become a deck, or null. */
+  problem: string | null;
 }
 
 /** Adds a deck file's cards to `seen`. */
@@ -21,19 +25,29 @@ export function markSeen(deckText: string, seen: SeenCards): void {
   for (const c of p.answers) seen.answers.add(cardKey(c));
 }
 
-/** One PDF's cards minus everything in `seen`, which then includes them. Uses the deck parser, so the card rules match the server's. */
+/**
+ * One PDF's cards minus everything in `seen`. If they can be a deck, `seen` then includes them; if not,
+ * they are left for later files. Uses the deck parser, so the card rules match the server's.
+ */
 export function takeNew(pages: readonly PdfPageCards[], seen: SeenCards): BatchDeck {
-  const parsed = parseDeck(deckTextFromPdf(pages, pages.filter((p) => p.prompts).map((p) => p.page), "Import"));
-  const fresh = (cards: string[], keys: Set<string>) =>
-    cards.filter((c) => {
-      const key = cardKey(c);
-      if (keys.has(key)) return false;
-      keys.add(key);
-      return true;
-    });
-  const prompts = fresh(parsed.prompts, seen.prompts);
-  const answers = fresh(parsed.answers, seen.answers);
-  return { prompts, answers, repeated: parsed.prompts.length + parsed.answers.length - prompts.length - answers.length };
+  const text = deckTextFromPdf(pages, pages.filter((p) => p.prompts).map((p) => p.page), "Import");
+  if (new TextEncoder().encode(text).byteLength > DECK_LIMITS.fileBytes) {
+    return { prompts: [], answers: [], repeated: 0, skipped: 0, problem: "Has over 512 KB of card text, too much for one deck." };
+  }
+  // Without the empty credit line, which would count as an error: every error left is a refused card.
+  const parsed = parseDeck(text.replace("credit: \n", ""));
+  const prompts = parsed.prompts.filter((c) => !seen.prompts.has(cardKey(c)));
+  const answers = parsed.answers.filter((c) => !seen.answers.has(cardKey(c)));
+  const found = parsed.prompts.length + parsed.answers.length;
+  const fresh = prompts.length + answers.length;
+  let problem: string | null = null;
+  if (found + parsed.lineErrorCount === 0) problem = "No cards found in this file.";
+  else if (fresh > DECK_LIMITS.cardsMax) problem = `Has ${fresh} new cards; a deck holds ${DECK_LIMITS.cardsMax}.`;
+  else {
+    for (const c of prompts) seen.prompts.add(cardKey(c));
+    for (const c of answers) seen.answers.add(cardKey(c));
+  }
+  return { prompts, answers, repeated: found - fresh, skipped: parsed.lineErrorCount, problem };
 }
 
 /** A starting name from the file's name. Downloads often have a meaningless id for a name: those become "Deck 3". */

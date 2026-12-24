@@ -36,6 +36,8 @@ export function DecksPage() {
   const [key, setKey] = useState<string | null>(() => storage.getDecksKey());
   const [keyInput, setKeyInput] = useState("");
   const [list, setList] = useState<ListState>({ status: "loading" });
+  /** The decks last loaded. The bulk import stays open on them if a reload fails, so nothing typed is lost. */
+  const [known, setKnown] = useState<DeckSummary[]>([]);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [batch, setBatch] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -53,6 +55,7 @@ export function DecksPage() {
     const seq = ++loadSeq.current;
     const r = await listDecks();
     if (seq !== loadSeq.current) return;
+    if (r.ok) setKnown(r.value);
     setList(r.ok ? { status: "ready", decks: r.value } : { status: "error", error: r.error });
   }, []);
 
@@ -172,9 +175,9 @@ export function DecksPage() {
           )}
         </div>
 
-        {batch && key && list.status === "ready" && (
+        {batch && key && (
           <BatchImport
-            library={list.decks}
+            library={known}
             editKey={key}
             onCancel={() => setBatch(false)}
             onDone={(saved, failed) => {

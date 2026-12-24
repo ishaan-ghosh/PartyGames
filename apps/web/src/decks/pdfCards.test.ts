@@ -18,15 +18,6 @@ describe("cardsFromPages", () => {
     expect(cardsFromPages([page])).toEqual([{ page: 1, cards: ["Answer 1 goes on.", "Answer 2.", "Answer 3.", "Answer 4 is also long."], prompts: false }]);
   });
 
-  it("joins the paragraphs of one card, but not two cards stacked closely", () => {
-    const line = (text: string, x: number, y: number): PdfText => ({ text, x, y, width: text.length * 6, size: 10 });
-    // Lines 12 apart; a blank line between paragraphs makes that 24; the next card starts 40 below.
-    const page = [line("Answer 1", 40, 700), line("goes on.", 40, 688), line("And on.", 40, 664), line("Answer 2.", 40, 624)];
-    expect(cardsFromPages([page])[0]!.cards).toEqual(["Answer 1 goes on. And on.", "Answer 2."]);
-    // Text that starts elsewhere isn't the card's next paragraph.
-    expect(cardsFromPages([[line("Answer 1.", 40, 700), line("Answer 2.", 60, 676)]])[0]!.cards).toEqual(["Answer 1.", "Answer 2."]);
-  });
-
   it("joins a line split into several runs, with spaces only where there is a gap", () => {
     const runs: PdfText[] = [
       { text: "Ans", x: 40, y: 700, width: 18, size: 13 },
@@ -49,6 +40,33 @@ describe("cardsFromPages", () => {
   });
 });
 
+describe("a blank line inside a card", () => {
+  const line = (text: string, x: number, y: number, size = 10): PdfText => ({ text, x, y, width: text.length * 6, size });
+  const cards = (...pages: PdfText[][]) => cardsFromPages(pages).flatMap((p) => p.cards);
+
+  it("keeps the card whole when the cards themselves are further apart", () => {
+    // Lines 12 apart; the blank line makes that 24; the next cards start 40 below.
+    const page = [line("Answer 1", 40, 700), line("goes on.", 40, 688), line("And on.", 40, 664), line("Answer 2.", 40, 624), line("Answer 3.", 40, 584)];
+    expect(cards(page)).toEqual(["Answer 1 goes on. And on.", "Answer 2.", "Answer 3."]);
+    // Text that starts elsewhere isn't the card's next paragraph.
+    expect(cards([line("Answer 1.", 40, 700), line("Answer 2.", 60, 676), line("Answer 3.", 40, 600), line("Answer 4.", 60, 560)])).toHaveLength(4);
+  });
+
+  it("keeps the cards of an evenly spaced list or grid apart", () => {
+    const list = Array.from({ length: 12 }, (_, i) => line(`Answer ${i + 1}.`, 40, 700 - i * 24));
+    expect(cards(list)).toHaveLength(12);
+    const grid = Array.from({ length: 12 }, (_, i) => line(`Answer ${i + 1}.`, 40 + (i % 3) * 150, 700 - Math.floor(i / 3) * 25));
+    expect(cards(grid)).toHaveLength(12);
+  });
+
+  it("never takes a pick mark or a footer for the card's next paragraph", () => {
+    const sheet = (foot: (n: number) => PdfText) => [0, 1, 2, 3].flatMap((n) => [line(`Prompt ${n + 1} ___ and ___.`, 40, 700 - n * 90), foot(n)]);
+    const want = [1, 2, 3, 4].map((n) => `Prompt ${n} ___ and ___.`);
+    expect(cards(sheet((n) => line("PICK 2", 40, 678 - n * 90)))).toEqual(want);
+    expect(cards(sheet((n) => line("Placeholder Footer", 40, 678 - n * 90, 8)))).toEqual(want);
+  });
+});
+
 describe("cards that need care", () => {
   const read = (...lines: string[]) => cardsFromPages([cell(0, 0, lines)])[0]?.cards ?? [];
 
@@ -67,6 +85,8 @@ describe("cards that need care", () => {
     const p = parseDeck(deckTextFromPdf([{ page: 1, cards: ["[Placeholder]", "Answer 2."], prompts: false }], [], "Deck"));
     expect(p.answers).toEqual(["[Placeholder].", "Answer 2."]);
     expect(p.lineErrorCount).toBe(1); // only the empty credit line, which the person fills in
+    const hidden = parseDeck(deckTextFromPdf([{ page: 1, cards: ["\u200b[Placeholder]", "\u200b#2 Answer.", "Answer 3."], prompts: false }], [], "Deck"));
+    expect(hidden.answers).toEqual(["[Placeholder].", "2 Answer.", "Answer 3."]);
   });
 });
 

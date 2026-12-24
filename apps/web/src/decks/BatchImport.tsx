@@ -10,9 +10,12 @@ import { countText } from "./preview";
 interface Row extends BatchDeck {
   file: string;
   name: string;
-  /** Why this file can't be saved, or why saving it failed. */
+  /** Why saving it failed. Saving can be tried again. */
   error: string | null;
 }
+
+/** Failures the next deck would meet too: no connection, a wrong key (each try counts toward the lockout), locked out. */
+const STOPS = [0, 401, 429];
 
 const total = (r: BatchDeck) => r.prompts.length + r.answers.length;
 
@@ -30,7 +33,7 @@ export function BatchImport({ library, editKey, onDone, onCancel }: {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const saveable = rows.filter((r) => total(r) > 0 && total(r) <= DECK_LIMITS.cardsMax);
+  const saveable = rows.filter((r) => total(r) > 0 && r.problem === null);
   const problem =
     codePoints(cleanText(credit)) > DECK_LIMITS.creditMax
       ? `The credit is over ${DECK_LIMITS.creditMax} characters.`
@@ -58,14 +61,12 @@ export function BatchImport({ library, editKey, onDone, onCancel }: {
     const next: Row[] = [];
     for (const [i, file] of files.entries()) {
       setBusy(`Reading ${file.name} (${i + 1} of ${files.length})…`);
-      const row: Row = { file: file.name, name: nameFromFile(file.name, i + 1), prompts: [], answers: [], repeated: 0, error: null };
+      const row: Row = { file: file.name, name: nameFromFile(file.name, i + 1), prompts: [], answers: [], repeated: 0, skipped: 0, problem: null, error: null };
       try {
         Object.assign(row, takeNew(cardsFromPages(await readPdf(file)), seen));
-        if (total(row) + row.repeated === 0) row.error = "No cards found in this file.";
-        else if (total(row) > DECK_LIMITS.cardsMax) row.error = `Has ${total(row)} new cards; a deck holds ${DECK_LIMITS.cardsMax}.`;
       } catch (err) {
         console.error("PDF read failed", err);
-        row.error = "Couldn't read this PDF.";
+        row.problem = err instanceof Error && err.message.startsWith("That PDF") ? err.message : "Couldn't read this PDF.";
       }
       next.push(row);
     }
@@ -80,12 +81,20 @@ export function BatchImport({ library, editKey, onDone, onCancel }: {
     const line = cleanText(credit);
     const left: Row[] = [];
     let saved = 0;
+    let stopped = false;
     for (const [i, r] of saveable.entries()) {
+      if (stopped) {
+        left.push({ ...r, error: null });
+        continue;
+      }
       setBusy(`Saving ${r.name} (${i + 1} of ${saveable.length})…`);
       const text = formatDeck({ name: cleanText(r.name), spice, ...(line && { credit: line }), prompts: r.prompts, answers: r.answers });
       const res = await createDeck(text, editKey);
       if (res.ok) saved++;
-      else left.push({ ...r, error: res.error });
+      else {
+        left.push({ ...r, error: res.error });
+        stopped = STOPS.includes(res.status);
+      }
     }
     setBusy(null);
     setRows(left);
@@ -107,7 +116,7 @@ export function BatchImport({ library, editKey, onDone, onCancel }: {
           <ul className="batch-rows">
             {rows.map((r, i) => (
               <li key={`${r.file}-${i}`} data-testid="batch-row">
-                {total(r) > 0 ? (
+                {total(r) > 0 && !r.problem ? (
                   <input
                     aria-label={`Name for ${r.file}`}
                     data-testid="batch-name"
@@ -119,13 +128,14 @@ export function BatchImport({ library, editKey, onDone, onCancel }: {
                   <strong>{r.file}</strong>
                 )}
                 <span className="deck-hint" data-testid="batch-counts">
-                  {total(r) > 0
+                  {r.problem ? "" : total(r) > 0
                     ? `${countText(r.prompts.length, "new prompt")} · ${countText(r.answers.length, "new answer")}`
-                    : r.error ? "" : "Nothing new, so it will be skipped"}
-                  {r.repeated > 0 && ` · ${countText(r.repeated, "repeat")} left out`}
+                    : "Nothing new, so it will be skipped"}
+                  {!r.problem && r.repeated > 0 && ` · ${countText(r.repeated, "repeat")} left out`}
+                  {!r.problem && r.skipped > 0 && ` · ${countText(r.skipped, "card")} too long or with too many blanks, left out`}
                 </span>
-                {total(r) > 0 && <span className="deck-hint batch-sample">{[r.prompts[0], r.answers[0]].filter(Boolean).join("  /  ")}</span>}
-                {r.error && <span className="error">{r.error}</span>}
+                {total(r) > 0 && !r.problem && <span className="deck-hint batch-sample">{[r.prompts[0], r.answers[0]].filter(Boolean).join("  /  ")}</span>}
+                {(r.problem ?? r.error) && <span className="error">{r.problem ?? r.error}</span>}
               </li>
             ))}
           </ul>
