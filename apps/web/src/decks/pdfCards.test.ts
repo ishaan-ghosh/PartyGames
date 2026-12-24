@@ -40,6 +40,27 @@ describe("cardsFromPages", () => {
   });
 });
 
+describe("cards that need care", () => {
+  const read = (...lines: string[]) => cardsFromPages([cell(0, 0, lines)])[0]?.cards ?? [];
+
+  it("keeps two blanks side by side apart, and joins a drawn-out one", () => {
+    expect(read("______ ______ Prompt 1.")).toEqual(["___ ___ Prompt 1."]);
+    expect(read("_ _ _ _ Prompt 2.")).toEqual(["___ Prompt 2."]);
+    expect(read("__ Prompt 3.")).toEqual(["___ Prompt 3."]);
+  });
+
+  it("drops stacked pick and draw marks", () => {
+    expect(read("DRAW 2", "PICK 3")).toEqual([]);
+    expect(read("Pick 3 cards.")).toEqual(["Pick 3 cards."]);
+  });
+
+  it("keeps a card in brackets, and every card after it", () => {
+    const p = parseDeck(deckTextFromPdf([{ page: 1, cards: ["[Placeholder]", "Answer 2."], prompts: false }], [], "Deck"));
+    expect(p.answers).toEqual(["[Placeholder].", "Answer 2."]);
+    expect(p.lineErrorCount).toBe(1); // only the empty credit line, which the person fills in
+  });
+});
+
 describe("page lists", () => {
   it("formats and reads ranges", () => {
     expect(formatPages([7, 1, 2, 3])).toBe("1-3, 7");

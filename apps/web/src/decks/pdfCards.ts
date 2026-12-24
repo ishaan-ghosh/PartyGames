@@ -23,8 +23,8 @@ interface Block { lines: Line[]; size: number }
 
 /** Text that appears at least this often in a file is a footer or a logo, not a card. */
 const REPEATED = 3;
-/** "Pick 2" or "Draw 1" printed on a card. */
-const INSTRUCTION = /^(pick|draw)\s*\d+$/i;
+/** "Pick 2" or "Draw 2 Pick 3" printed on a card. */
+const INSTRUCTION = /^(?:(?:pick|draw)\s*\d+\s*)+$/i;
 
 function toLines(items: readonly PdfText[]): Line[] {
   const sorted = items.filter((i) => i.text.trim() !== "" && i.size > 0).sort((a, b) => b.y - a.y || a.x - b.x);
@@ -67,9 +67,18 @@ function toBlocks(lines: readonly Line[]): Block[] {
   return blocks;
 }
 
-/** One card's text: lines joined, and any drawn-out blank ("_ _ _", "__") written as three underscores. */
+/**
+ * One card's text: lines joined, and each blank written as three underscores. Short dashes in a row
+ * ("_ _ _") are one drawn-out blank; two long runs side by side are two blanks.
+ */
 function blockText(b: Block): string {
-  return b.lines.map((l) => l.text.trim()).join(" ").replace(/_(?:\s*_)+/g, "___").replace(/\s+/g, " ").trim();
+  return b.lines
+    .map((l) => l.text.trim())
+    .join(" ")
+    .replace(/(?<!_)_{1,2}(?:\s+_{1,2})+(?!_)/g, "___")
+    .replace(/_{2,}/g, "___")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function median(ns: readonly number[]): number {
@@ -125,7 +134,7 @@ export function parsePages(text: string, max: number): number[] | null {
 export function deckTextFromPdf(pages: readonly PdfPageCards[], promptPages: readonly number[], name: string): string {
   const isPrompt = new Set(promptPages);
   const cards = (prompts: boolean) => pages.filter((p) => isPrompt.has(p.page) === prompts).flatMap((p) => p.cards);
-  // The parser reads a line that starts with "#" as a comment, so a card never starts with one.
-  const section = (list: string[]) => list.map((c) => c.replace(/^#+\s*/, "")).filter(Boolean).join("\n");
+  // The parser reads "# …" as a comment and "[…]" as a section, so no card is written as either.
+  const section = (list: string[]) => list.map((c) => c.replace(/^#+\s*/, "").replace(/^\[.*\]$/, "$&.")).filter(Boolean).join("\n");
   return `name: ${name}\nspice: wild\ncredit: \n\n[prompts]\n${section(cards(true))}\n\n[answers]\n${section(cards(false))}\n`;
 }

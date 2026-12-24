@@ -231,7 +231,7 @@ export function DecksPage() {
                 ) : key ? (
                   <div className="deck-actions">
                     <Button variant="secondary" data-testid="deck-download" disabled={busyId === d.id} onClick={() => download(d)}>Download</Button>
-                    <Button variant="secondary" data-testid="deck-replace" disabled={busyId === d.id} onClick={() => { setBatch(false); setEditor({ kind: "replace", deck: d }); setConfirmId(null); }}>Replace</Button>
+                    <Button variant="secondary" data-testid="deck-replace" disabled={busyId === d.id || editor !== null || batch} onClick={() => { setEditor({ kind: "replace", deck: d }); setConfirmId(null); }}>Replace</Button>
                     <Button variant="ghost" data-testid="deck-delete" disabled={busyId === d.id} onClick={() => setConfirmId(d.id)}>Delete</Button>
                   </div>
                 ) : null}

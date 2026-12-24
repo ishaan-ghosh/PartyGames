@@ -30,32 +30,39 @@ export function DeckEditor({ heading, hint, onSave, onCancel }: DeckEditorProps)
     formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, []);
 
+  /** Counts picks, so a slow PDF can't overwrite a file picked after it. */
+  const pickSeq = useRef(0);
+
   async function pick(e: ChangeEvent<HTMLInputElement>) {
     const input = e.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
+    const seq = ++pickSeq.current;
+    // So picking the same file again still fires a change.
+    input.value = "";
     setError(null);
     setPdf(null);
     if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
-      await pickPdf(file);
+      await pickPdf(file, seq);
     } else if (file.size > DECK_LIMITS.fileBytes) {
       setFileNote("That file is over 512 KB.");
     } else {
       try {
-        setText(await file.text());
+        const read = await file.text();
+        if (seq !== pickSeq.current) return;
+        setText(read);
         setFileNote(`Loaded ${file.name}.`);
       } catch {
         setFileNote("Couldn't read that file.");
       }
     }
-    // So picking the same file again still fires a change.
-    input.value = "";
   }
 
-  async function pickPdf(file: File) {
+  async function pickPdf(file: File, seq: number) {
     setFileNote(`Reading ${file.name}…`);
     try {
       const read = await readPdf(file);
+      if (seq !== pickSeq.current) return;
       const pages = cardsFromPages(read);
       if (pages.length === 0) {
         setFileNote("No cards found. The PDF may hold pictures of text instead of text.");
@@ -68,6 +75,7 @@ export function DeckEditor({ heading, hint, onSave, onCancel }: DeckEditorProps)
       setText(deckTextFromPdf(pages, prompts, name));
       setFileNote(`Read ${file.name}. Check the cards below, then fill in the name, spice and credit lines.`);
     } catch (err) {
+      if (seq !== pickSeq.current) return;
       console.error("PDF read failed", err);
       setFileNote(err instanceof Error && err.message.startsWith("That PDF") ? err.message : "Couldn't read that PDF.");
     }
