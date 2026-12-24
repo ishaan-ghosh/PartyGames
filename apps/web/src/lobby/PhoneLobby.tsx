@@ -8,6 +8,7 @@ import { KickChipButton, KickConfirmDialog } from "../kick/KickDialogs";
 import { ErrorBoundary } from "../lib/ErrorBoundary";
 import { publicOrigin } from "../lib/origin";
 import { HostPanel } from "./HostPanel";
+import { HowTo } from "./HowTo";
 import { Results } from "./Results";
 import type { StartError } from "./startState";
 
@@ -67,14 +68,14 @@ export function PhoneLobby({ room, you, isHost, online, sendHost, startError }: 
         </>
       ) : (
         <div className="card waiting-card">
-          {game && <p className="waiting-game">{game.emoji} {game.meta.name}</p>}
+          {game && <HowTo game={game} />}
           {Summary && (
             // A game's own component: a bug in it must not blank the waiting card.
             <ErrorBoundary>
               <Summary settings={room.settings} />
             </ErrorBoundary>
           )}
-          <p>Waiting for the host to start…</p>
+          <p className="waiting-dots">Waiting for the host to start</p>
         </div>
       )}
       <h3>Players</h3>

@@ -40,6 +40,8 @@ export interface ClientGame {
   id: string;
   meta: GameMeta;
   emoji: string;
+  /** How to play, in two to four short steps, shown while people wait in the lobby. */
+  howTo?: readonly string[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   Screen: ComponentType<GameClientProps<any>>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -15,8 +15,8 @@
 .host-panel { display: grid; gap: var(--space-4); }
 .host-panel-body { display: grid; gap: var(--space-4); align-content: start; }
 .game-library { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--space-3); }
-/* auto-fit collapses empty tracks, so a lone card fills the phone row (the TV keeps auto-fill). */
-.phone .game-library { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+/* Two compact cards a row on phones, so every game shows without scrolling. */
+.phone .game-library { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .game-card { --card-accent: var(--violet); display: grid; gap: var(--space-1); justify-items: start; text-align: left; padding: var(--space-4); border-radius: var(--radius); border: 2px solid var(--line); background: var(--bg-raised-2); color: var(--text); font: inherit; cursor: pointer; transition: transform 0.2s var(--ease-spring), border-color 0.2s; }
 .game-card.on { border-color: var(--card-accent); transform: translateY(-3px); box-shadow: 0 8px 24px color-mix(in srgb, var(--card-accent) 35%, transparent); }
 .game-card:disabled { cursor: not-allowed; opacity: 0.6; }
@@ -24,15 +24,25 @@
 .game-card strong { font: 600 1.15rem var(--font-display); }
 .game-emoji { font-size: 2rem; }
 .game-tagline { color: var(--text-dim); font-size: 0.9rem; }
+.game-players { align-self: end; font: 600 0.8rem var(--font-display); color: color-mix(in srgb, var(--card-accent) 55%, #fff); }
+.game-players.short { color: var(--warn); }
+.how-to { --card-accent: var(--violet); display: grid; gap: var(--space-4); text-align: left; }
+.how-to-head { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4); align-items: center; }
+.how-to-emoji { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; font-size: 2.2rem; background: color-mix(in srgb, var(--card-accent) 38%, var(--bg-sunken)); transform: rotate(-5deg); }
+.how-to ol { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.how-to li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; gap: var(--space-3); align-items: start; line-height: 1.4; }
+.how-to li::before { content: counter(step); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font: 700 0.95rem var(--font-display); background: color-mix(in srgb, var(--card-accent) 45%, var(--bg-sunken)); }
+.waiting-dots { color: var(--text-dim); }
+.waiting-dots::after { content: "…"; animation: waiting-dots 1.6s ease-in-out infinite; }
+@keyframes waiting-dots { 50% { opacity: 0.2; } }
 .results ol { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2); }
 .results li { display: grid; grid-template-columns: 2.5rem 1fr auto; align-items: center; font: 600 1.2rem var(--font-display); animation: chip-in 0.4s var(--ease-spring) both; }
 .results-score { color: var(--accent); }
 .phone { min-height: 100%; display: grid; align-content: start; gap: var(--space-4); padding: max(var(--space-4), env(safe-area-inset-top)) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; }
-.phone-header { display: flex; align-items: baseline; gap: var(--space-2); }
+.phone-header { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; }
 .room-code-sm { font: 700 1.6rem var(--font-display); letter-spacing: 0.15em; color: var(--accent); }
 .qr-phone { display: grid; justify-items: center; gap: var(--space-2); background: #fff; color: #0f0e17; }
-.waiting-card { display: grid; gap: var(--space-2); text-align: center; }
-.waiting-game { font: 600 1.4rem var(--font-display); }
+.waiting-card { display: grid; gap: var(--space-4); text-align: center; }
 .players-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .stage { min-height: 100%; }
 .host-bar { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: var(--space-2); z-index: 40; opacity: 0.6; transition: opacity 0.2s; }
@@ -86,7 +96,7 @@
    * that more settings scroll below; the extra bottom padding keeps the last field clear of it.
    */
   .lobby-screen .host-panel-body { flex: 1 1 min(180px, 25vh); min-height: min(180px, 25vh); overflow-y: auto; overscroll-behavior: contain; padding: var(--space-3) var(--space-3) var(--space-5); margin: calc(-1 * var(--space-3)); margin-bottom: 0; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-5)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-5)), transparent); }
-  .lobby-screen .game-library { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .lobby-screen .game-library { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }
 /*
  * With last game's results under the code card, the QR shrinks with the window height (never under
@@ -106,7 +116,7 @@
   .lobby-screen .host-panel h2 { font-size: 1.6rem; }
   .lobby-screen .host-panel-body { gap: var(--space-3); }
   .lobby-screen > .results { padding: var(--space-4); }
-  .lobby-screen .game-library { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: var(--space-2); }
+  .lobby-screen .game-library { grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: var(--space-2); }
   .lobby-screen .game-card { padding: var(--space-2) var(--space-3); gap: 0; }
   .lobby-screen .game-emoji { font-size: 1.5rem; }
   .lobby-screen .game-card strong { font-size: 1.05rem; }
@@ -150,3 +160,19 @@
 .screen-view .host-bar { left: max(5vw, env(safe-area-inset-left)); bottom: max(5vh, env(safe-area-inset-bottom)); }
 /* The mute toggle is rendered by App, outside the room view. */
 body:has(.screen-view) .mute-floating { right: max(5vw, env(safe-area-inset-right)); bottom: max(5vh, env(safe-area-inset-bottom)); }
+
+/*
+ * Phone lobby: Start stays at the bottom of the screen while the settings scroll, and the mute toggle
+ * (rendered by App) moves to the top corner, out of its way.
+ */
+.phone .start-bar { position: sticky; bottom: max(var(--space-3), env(safe-area-inset-bottom)); z-index: 5; }
+.phone .start-bar::before { content: ""; position: absolute; inset: calc(-1 * var(--space-4)) calc(-1 * var(--space-2)) calc(-1 * var(--space-3)); z-index: -1; background: linear-gradient(to bottom, transparent, var(--bg-raised) 35%); }
+/* An opaque disabled state: the settings would otherwise show through the pinned button. */
+.phone .start-bar .btn:disabled { opacity: 1; background: #5b3a12; color: #ffd9a8; box-shadow: 0 5px 0 #3a250b; }
+body:has(.phone-lobby) .mute-floating { top: max(12px, env(safe-area-inset-top)); bottom: auto; }
+
+/* TV: a game's settings sit two to a row, so most fit without scrolling. Wide ones can span both. */
+@media (min-width: 1100px) {
+  .lobby-screen .host-panel-body > :last-child:not(.game-library) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-5); align-items: start; }
+  .lobby-screen .host-panel-body .fmi-field { grid-column: 1 / -1; }
+}

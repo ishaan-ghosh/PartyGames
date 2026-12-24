@@ -1,7 +1,7 @@
-.home, .join { min-height: 100%; display: grid; align-content: center; justify-items: center; gap: var(--space-5); padding: var(--space-6) var(--space-4); max-width: 520px; margin: 0 auto; text-align: center; }
+.home-start, .join { min-height: 100%; display: grid; align-content: center; justify-items: center; gap: var(--space-5); padding: var(--space-6) var(--space-4); max-width: 520px; margin: 0 auto; text-align: center; }
 .logo { font-size: clamp(3rem, 12vw, 5.5rem); letter-spacing: -0.02em; }
 .logo span { color: var(--accent); }
-.tagline { color: var(--text-dim); font-size: 1.15rem; }
+.tagline { color: var(--text-dim); font-size: 1.15rem; text-wrap: balance; }
 .join-card, .join-form { width: 100%; display: grid; gap: var(--space-4); text-align: left; }
 .code-input { font: 700 2.2rem var(--font-display); letter-spacing: 0.4em; text-align: center; text-transform: uppercase; }
 .host-row { display: grid; gap: var(--space-3); width: 100%; }
@@ -17,3 +17,22 @@
 /* 8 columns need ~436px of card content: (436 - 7×4px gap) / 8 ≈ 51px cells, still ≥ 48px. */
 @media (min-width: 520px) { .emoji-grid { grid-template-columns: repeat(8, 1fr); gap: var(--space-1); } }
 .loading { color: var(--text-dim); font: 600 1.4rem var(--font-display); }
+
+/* Home: getting in comes first; the games sit beside it on a wide screen and under it on a phone. */
+.home { min-height: 100%; display: grid; align-content: center; justify-content: center; gap: var(--space-6); padding: var(--space-5) var(--space-4) calc(var(--space-6) + 48px); }
+.home .home-start { min-height: 0; padding: var(--space-5) 0 0; width: min(100%, 460px); }
+.home-games { display: grid; gap: var(--space-4); width: min(100%, 460px); margin: 0 auto; }
+.home-games h2 { font-size: 1.6rem; }
+.home-games ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.home-game { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4); align-items: center; padding: var(--space-4); border-radius: var(--radius-lg); border: 1px solid color-mix(in srgb, var(--card-accent) 45%, transparent); background: linear-gradient(110deg, color-mix(in srgb, var(--card-accent) 26%, var(--bg-raised)), var(--bg-raised) 70%); animation: home-game-in 0.5s var(--ease-spring) both; animation-delay: calc(var(--i) * 70ms); }
+.home-game-emoji { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; font-size: 2.2rem; background: color-mix(in srgb, var(--card-accent) 38%, var(--bg-sunken)); transform: rotate(-5deg); }
+.home-game:nth-child(even) .home-game-emoji { transform: rotate(5deg); }
+.home-game h3 { font-size: 1.3rem; }
+.home-game p { color: var(--text-dim); }
+.home-games .link { justify-self: start; display: inline-flex; align-items: center; }
+@keyframes home-game-in { from { transform: translateY(16px); opacity: 0; } }
+@media (min-width: 900px) {
+  .home { grid-template-columns: minmax(0, 460px) minmax(0, 520px); align-items: center; gap: clamp(40px, 7vw, 110px); padding: 5vh 5vw; }
+  .home .home-start { padding: 0; }
+  .home-games { width: 100%; margin: 0; }
+}

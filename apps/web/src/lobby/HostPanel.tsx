@@ -2,6 +2,7 @@ import type { HostCommand, RoomSnapshot } from "@party/shared";
 import { Button } from "@party/ui";
 import { useEffect, useState } from "react";
 import { getClientGame } from "../games";
+import { playersMissing } from "./gameInfo";
 import { GameLibrary } from "./GameLibrary";
 import { STARTING_MS, startButton, type StartError } from "./startState";
 
@@ -18,8 +19,7 @@ export function HostPanel({ room, sendHost, online, startError }: {
 }) {
   const game = getClientGame(room.gameId);
   const ready = room.players.filter((p) => p.connected).length;
-  const min = game?.meta.minPlayers ?? 2;
-  const missing = Math.max(0, min - ready);
+  const missing = game ? playersMissing(game.meta, ready) : 0;
   // "Starting…" runs from a Start press until an error arrives, STARTING_MS pass, or this panel
   // unmounts (the phase changed to playing). A Start press also clears the old error (see useRoom),
   // so the next error is always a new object.
@@ -40,6 +40,7 @@ export function HostPanel({ room, sendHost, online, startError }: {
       <div className="host-panel-body">
         <GameLibrary
           selected={room.gameId}
+          connected={ready}
           disabled={!online}
           onSelect={(gameId) => sendHost({ cmd: "selectGame", gameId })}
         />
@@ -54,17 +55,20 @@ export function HostPanel({ room, sendHost, online, startError }: {
           </>
         )}
       </div>
-      <Button
-        size="xl"
-        data-testid="start-game"
-        disabled={button.disabled}
-        onClick={() => {
-          setStarting(true);
-          sendHost({ cmd: "start" });
-        }}
-      >
-        {button.label}
-      </Button>
+      {/* Pinned to the bottom of a phone while the settings scroll past. */}
+      <div className="start-bar">
+        <Button
+          size="xl"
+          data-testid="start-game"
+          disabled={button.disabled}
+          onClick={() => {
+            setStarting(true);
+            sendHost({ cmd: "start" });
+          }}
+        >
+          {button.label}
+        </Button>
+      </div>
     </section>
   );
 }
