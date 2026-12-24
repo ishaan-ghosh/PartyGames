@@ -9,6 +9,14 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/parties/*", "/api/*"]
   },
-  "durable_objects": { "bindings": [{ "name": "Room", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "durable_objects": {
+    "bindings": [
+      { "name": "Room", "class_name": "Room" },
+      { "name": "DeckLibrary", "class_name": "DeckLibrary" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["DeckLibrary"] }
+  ]
 }

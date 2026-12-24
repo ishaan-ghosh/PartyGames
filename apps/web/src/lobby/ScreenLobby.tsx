@@ -1,14 +1,16 @@
 import type { HostCommand, RoomSnapshot } from "@party/shared";
-import { PlayerChip, playSound } from "@party/ui";
+import { PlayerChip, hasWebGL, playSound } from "@party/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { getClientGame } from "../games";
 import { focusAfterKick, kickablePlayers, pendingKick } from "../kick/kick";
 import { KickChipButton, KickConfirmDialog } from "../kick/KickDialogs";
 import { ErrorBoundary } from "../lib/ErrorBoundary";
 import { publicOrigin } from "../lib/origin";
-import { hasWebGL } from "../lib/webgl";
 import { HostPanel } from "./HostPanel";
+import { HowTo } from "./HowTo";
 import { Results } from "./Results";
+import type { StartError } from "./startState";
 
 const LobbyBackground = lazy(() => import("./LobbyBackground"));
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -16,14 +18,16 @@ const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce
 let webgl: boolean | undefined;
 const showBackground = () => !reducedMotion() && (webgl ??= hasWebGL());
 
-export function ScreenLobby({ room, youId, isHost, online, sendHost }: {
+export function ScreenLobby({ room, youId, isHost, online, sendHost, startError }: {
   room: RoomSnapshot;
   youId: string;
   isHost: boolean;
   online: boolean;
   sendHost(cmd: HostCommand): void;
+  startError: StartError | null;
 }) {
   const url = `${publicOrigin()}/room/${room.code}`;
+  const game = getClientGame(room.gameId);
   const count = room.players.length;
   const prev = useRef(count);
   useEffect(() => {
@@ -122,9 +126,12 @@ export function ScreenLobby({ room, youId, isHost, online, sendHost }: {
           />
         )}
         {isHost ? (
-          <HostPanel room={room} sendHost={sendHost} online={online} />
+          <HostPanel room={room} sendHost={sendHost} online={online} startError={startError} />
         ) : (
-          <p className="waiting">Waiting for the host to start…</p>
+          <div className="card waiting-card">
+            {game && <HowTo game={game} />}
+            <p className="waiting waiting-dots">Waiting for the host to start</p>
+          </div>
         )}
       </section>
     </div>

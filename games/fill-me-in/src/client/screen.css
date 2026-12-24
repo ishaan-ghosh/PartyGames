@@ -1,0 +1,93 @@
+/*
+ * Fill Me In, TV. Everything important stays inside a 5% edge margin; the bottom padding also keeps
+ * clear of the shell's fixed host bar and mute toggle (48px, at 5vh). Type scales with the viewport
+ * height so it reads from across a room (16:9 screens are height-limited). The static size before
+ * each clamp() is the fallback for older TV browsers.
+ */
+.fmi-sc {
+  height: 100vh; height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 2vh;
+  padding: 5vh 5vw calc(5vh + 48px + var(--space-3));
+}
+.fmi-sc-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); min-height: 96px; }
+.fmi-sc-round { font: 600 1.4rem var(--font-display); color: var(--text-dim); white-space: nowrap; }
+.fmi-sc-judge { flex: 1; text-align: center; font: 600 1.5rem var(--font-display); font-size: clamp(1.3rem, 3vh, 2.2rem); }
+
+/* ---- Player strip ---- */
+.fmi-sc-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-3); }
+.fmi-sc-player {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: 4px 14px 4px 4px; border-radius: 999px; background: var(--bg-raised-2);
+  font: 600 1.1rem var(--font-display); font-size: clamp(1rem, 2.2vh, 1.6rem);
+  transition: background 0.25s, box-shadow 0.25s;
+}
+.fmi-sc-player[data-played="true"] { background: #0f3324; box-shadow: inset 0 0 0 2px var(--good); }
+.fmi-sc-player[data-judge="true"] { box-shadow: inset 0 0 0 2px var(--pink); }
+.fmi-sc-player[data-away="true"] { opacity: 0.4; }
+.fmi-sc-pname { max-width: 11ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmi-sc-mark { font-size: 1.1em; }
+.fmi-sc-check { color: var(--good); font-weight: 700; animation: chip-in 0.4s var(--ease-spring); }
+.fmi-sc-avatar { width: 1.9em; height: 1.9em; border-radius: 50%; display: inline-grid; place-items: center; flex: none; font-size: 1em; }
+.fmi-sc-avatar-lg { width: 2.4em; height: 2.4em; font-size: 1.5rem; }
+.fmi-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- Main area ---- */
+/* Fit takes the whole area and centers what it scaled. */
+.fmi-fit { align-self: stretch; width: 100%; height: 100%; min-height: 0; display: grid; align-content: center; justify-items: center; }
+.fmi-fit-in { width: 100%; }
+.fmi-fit-in > .fmi-podium { width: min(100%, 640px); margin: 0 auto; }
+.fmi-sc[data-phase="score"] .fmi-fit { align-content: start; }
+.fmi-sc-main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: center; justify-items: center; gap: 2vw; }
+.fmi-sc[data-phase="score"] .fmi-sc-main { grid-template-columns: minmax(0, 1fr) minmax(280px, 24vw); align-items: start; }
+.fmi-sc-stage { width: 100%; min-height: 0; display: grid; gap: 2.5vh; justify-items: center; align-content: center; }
+.fmi-sc[data-phase="score"] .fmi-sc-stage { align-content: start; }
+.fmi-sc-drop { width: min(100%, 1400px); animation: fmi-sc-drop 0.6s var(--ease-spring) both; }
+.fmi-sc-drop > * { width: 100%; }
+@keyframes fmi-sc-drop { from { transform: translateY(-7vh) scale(0.94); opacity: 0; } 60% { opacity: 1; } }
+
+.fmi-sc-bets { margin: 0; color: var(--text-dim); font: 600 1.3rem var(--font-display); font-size: clamp(1.2rem, 2.6vh, 2rem); min-height: 1.4em; }
+.fmi-sc-bets [data-testid="bet-count"] { color: var(--text); font-weight: 700; }
+
+/* ---- Earlier answers ---- */
+.fmi-sc-answers {
+  list-style: none; margin: 0; padding: 0; width: 100%;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5vh 1.2vw;
+  font-size: 1.2rem; font-size: clamp(1.1rem, 2.6vh, 2.2rem);
+}
+.fmi-sc-answer-cell { flex: 0 1 clamp(200px, 20vw, 420px); min-width: 0; animation: chip-in 0.45s var(--ease-spring) both; }
+.fmi-sc-answer-cell > * { width: 100%; font-size: inherit; }
+.fmi-sc-answer-cell[data-winner="true"] > * { outline: 4px solid var(--warn); outline-offset: 3px; }
+.fmi-sc-by { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); font: 600 0.8em var(--font-display); }
+.fmi-sc-by .fmi-sc-avatar { width: 1.8em; height: 1.8em; }
+.fmi-sc-bettors { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--space-2); }
+.fmi-sc-bettors .fmi-sc-avatar { width: 1.6em; height: 1.6em; font-size: 0.8em; animation: chip-in 0.4s var(--ease-spring) both; }
+
+/* ---- Score ---- */
+.fmi-sc-verdict { position: relative; display: grid; justify-items: center; gap: var(--space-2); min-height: 8vh; }
+.fmi-sc-crowd { padding: 4px 18px; border-radius: 999px; background: var(--violet); color: #fff; font: 700 1.2rem var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; }
+.fmi-sc-nowinner { font: 700 clamp(2rem, 5vh, 3.6rem) var(--font-display); color: var(--text-dim); }
+.fmi-sc-winner {
+  position: relative; display: inline-flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-2); border-radius: 999px;
+  background: var(--warn); color: #1a1500; box-shadow: 0 0 0 6px rgba(255, 216, 3, 0.25), var(--shadow);
+  font: 700 clamp(1.8rem, 4.6vh, 3.4rem) var(--font-display);
+  animation: fmi-sc-pop 0.7s var(--ease-spring) both;
+}
+.fmi-sc-pts { color: #0f6b3f; }
+/* A ring of light that bursts out once behind the banner. */
+.fmi-sc-burst { position: absolute; inset: 50% auto auto 50%; width: 100%; height: 100%; translate: -50% -50%; border-radius: 999px; border: 6px solid var(--warn); pointer-events: none; animation: fmi-sc-burst 1s ease-out both; }
+@keyframes fmi-sc-pop { from { transform: scale(0.3) rotate(-4deg); opacity: 0; } }
+@keyframes fmi-sc-burst { from { transform: scale(0.8); opacity: 0.9; } to { transform: scale(2.4, 3.2); opacity: 0; } }
+
+.fmi-sc-side { display: grid; gap: var(--space-4); align-content: start; min-height: 0; max-height: 100%; overflow-y: auto; }
+.fmi-sc-gains { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font: 600 1.1rem var(--font-display); font-size: clamp(1rem, 2.2vh, 1.6rem); }
+.fmi-sc-gains strong { color: var(--good); }
+
+/* Short screens (720p/768p): tighten the strip and the gap so the prompt keeps its room. */
+@media (max-height: 820px) {
+  .fmi-sc { gap: 1.2vh; }
+  .fmi-sc-top { min-height: 88px; }
+}

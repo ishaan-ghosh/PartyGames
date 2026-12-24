@@ -26,14 +26,14 @@ export function publicSettings(
 }
 
 /**
- * Cleans a settings update. Without a `customWords` array the current words (`prev`) are kept, so a
- * form that only sees the count can change everything else; `addCustomWords` appends to them.
+ * Cleans a settings update. A field it leaves out keeps its current value (`prev`), so a form can send
+ * only what changed, and one that only sees the count of custom words can change everything else; `addCustomWords` appends to them.
  */
 export function parseSettings(input: unknown, prev?: DoodleSettings): DoodleSettings {
   const o = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
   const difficulty = DIFFICULTIES.includes(o.difficulty as Difficulty)
     ? (o.difficulty as Difficulty)
-    : defaultSettings.difficulty;
+    : (prev ?? defaultSettings).difficulty;
   const base: unknown[] = Array.isArray(o.customWords) ? o.customWords : (prev?.customWords ?? []);
   const added: unknown[] = Array.isArray(o.addCustomWords) ? o.addCustomWords : [];
   const seen = new Set<string>();
@@ -48,8 +48,8 @@ export function parseSettings(input: unknown, prev?: DoodleSettings): DoodleSett
     if (customWords.length >= 200) break;
   }
   return {
-    rounds: clampInt(o.rounds, 1, 6, defaultSettings.rounds),
-    drawTime: clampInt(o.drawTime, 30, 180, defaultSettings.drawTime),
+    rounds: clampInt(o.rounds, 1, 6, (prev ?? defaultSettings).rounds),
+    drawTime: clampInt(o.drawTime, 30, 180, (prev ?? defaultSettings).drawTime),
     difficulty,
     customWords,
   };

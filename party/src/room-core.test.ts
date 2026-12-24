@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { LIMITS, type GameModule, type ServerMsg } from "@party/shared";
+import { LIMITS, type ContentRequest, type GameContent, type GameModule, type ServerMsg } from "@party/shared";
 import type { Rejection } from "./rate-limit";
-import { RoomCore, type CoreDeps, type Outbox } from "./room-core";
+import { RoomCore, START_ERRORS, type AnyGame, type CoreDeps, type Outbox } from "./room-core";
 
-interface CState { count: number; target: number; endsAt: number | null; players: string[]; names: Record<string, string>; presence: Record<string, boolean> }
+interface CState {
+  count: number; target: number; endsAt: number | null; players: string[]; names: Record<string, string>; presence: Record<string, boolean>;
+  /** Set by the content test game's setup: what setup was called with. */
+  rec?: { now: number; names: string[]; content: GameContent | null };
+  /** Set by the reason test games: the reason each onPresence call carried. */
+  reasons?: Record<string, string | undefined>;
+}
 type CAction = { t: "inc" } | { t: "ping" } | { t: "refuse" };
 
 /** Tiny fake game so room behavior is tested independently of Doodle Dash. */
@@ -42,14 +48,28 @@ const counter: GameModule<CState, CAction, { target: number }> = {
   results: (s) => s.players.map((id) => ({ playerId: id, name: s.names[id] ?? "?", score: s.count })),
 };
 
-function setup(opts: { created?: boolean; game?: GameModule<CState, CAction, { target: number }> } = {}) {
+function setup(opts: {
+  created?: boolean;
+  game?: AnyGame;
+  /** Replaces the whole game table (the default game id stays "counter"). */
+  games?: Record<string, AnyGame>;
+  loadContent?: CoreDeps["loadContent"];
+  now?: () => number;
+} = {}) {
   const sent: { to: string; msg: ServerMsg }[] = [];
   const closed: string[] = [];
   /** Sends and closes in the order they happened, e.g. "send:c1:error" / "close:c1". */
   const log: string[] = [];
   const rejects: Rejection[] = [];
   let n = 0;
-  const deps: CoreDeps = { newId: () => `id${++n}`, newSeed: () => 7, games: { counter: opts.game ?? counter }, defaultGameId: "counter" };
+  const deps: CoreDeps = {
+    newId: () => `id${++n}`,
+    newSeed: () => 7,
+    loadContent: opts.loadContent ?? (() => Promise.resolve({ decks: [] })),
+    now: opts.now ?? (() => 0),
+    games: opts.games ?? { counter: opts.game ?? counter },
+    defaultGameId: "counter",
+  };
   const out: Outbox = {
     send: (to, msg) => {
       sent.push({ to, msg });
@@ -1014,5 +1034,280 @@ describe("RoomCore: game sync events", () => {
     const plain = started();
     plain.core.message("c1", { type: "resync" }, 5000);
     expect(plain.msgs("c1", "event")).toEqual([]);
+  });
+});
+
+// ── Async start for games with content ───────────────────────────────────
+
+const decks: GameContent = {
+  decks: [{ id: "deck-1", name: "Placeholder Deck", spice: "mild", prompts: ["Prompt 1 ___."], answers: ["Answer 1."] }],
+};
+
+/** The counter game, recording the reason each onPresence call carried. */
+const reasonGame: GameModule<CState, CAction, { target: number }> = {
+  ...counter,
+  onPresence: (s, id, connected, _now, reason) => ({
+    ...s,
+    presence: { ...s.presence, [id]: connected },
+    reasons: { ...s.reasons, [id]: reason },
+  }),
+};
+
+/** The counter game with a `content` hook. `checks` collects the player names each `check` call got. */
+function contentGame(refusal: string | null) {
+  const checks: string[][] = [];
+  const game: GameModule<CState, CAction, { target: number }> = {
+    ...reasonGame,
+    content: {
+      request: () => ({ decks: "all" }),
+      check: (_settings, _content, players) => {
+        checks.push(players.map((p) => p.name));
+        return refusal;
+      },
+    },
+    setup: (players, settings, seed, now, content) => ({
+      ...counter.setup(players, settings, seed, now),
+      rec: { now, names: players.map((p) => p.name), content: content ?? null },
+    }),
+  };
+  return { game, checks };
+}
+
+/** Screen s1 (host), Ana (c1) and Ben (c2), with a loader the test settles by hand and a clock it sets. */
+function contentLobby(refusal: string | null = null) {
+  const calls: ContentRequest[] = [];
+  let settle: { resolve(c: GameContent): void; reject(e: unknown): void } = { resolve: () => {}, reject: () => {} };
+  const loadContent = (req: ContentRequest) => {
+    calls.push(req);
+    return new Promise<GameContent>((resolve, reject) => {
+      settle = { resolve, reject };
+    });
+  };
+  const clock = { t: 100 };
+  const cg = contentGame(refusal);
+  const h = setup({ games: { counter: cg.game, other: { ...counter, id: "other" } }, loadContent, now: () => clock.t });
+  h.screen("s1", { hostKey: "HOSTKEY" });
+  h.player("c1", "Ana");
+  h.player("c2", "Ben");
+  return {
+    h,
+    calls,
+    clock,
+    checks: cg.checks,
+    load: {
+      resolve: (c: GameContent = decks) => settle.resolve(c),
+      reject: (e: unknown = new Error("library down")) => settle.reject(e),
+    },
+  };
+}
+type ContentLobby = ReturnType<typeof contentLobby>;
+
+const pressStart = (c: ContentLobby, now = 50) => c.h.host("s1", { cmd: "start" }, now);
+const phaseOf = (c: ContentLobby) => c.h.core.serialize().phase;
+const errorsTo = (h: ReturnType<typeof setup>, to: string) =>
+  h.sent.flatMap((s) => (s.to === to && s.msg.type === "error" ? [{ code: s.msg.code, message: s.msg.message }] : []));
+
+describe("RoomCore: Start for a game with content", () => {
+  it("loads the content, then starts with the time read after the wait and the players connected then", async () => {
+    const c = contentLobby();
+    const r = pressStart(c);
+    expect(r.persist).toBe(false);
+    expect(r.pending).toBeInstanceOf(Promise);
+    expect(c.calls).toEqual([{ decks: "all" }]);
+    expect(c.h.last("c1", "room")!.room.phase).toBe("lobby");
+    c.clock.t = 9_000;
+    c.load.resolve();
+    expect(await r.pending).toEqual({ persist: true });
+    const room = c.h.last("c1", "room")!;
+    expect(room.room.phase).toBe("playing");
+    expect(room.now).toBe(9_000);
+    expect(c.h.last("c1", "view")!.now).toBe(9_000);
+    expect(c.h.last("s1", "view")!.now).toBe(9_000);
+    const state = c.h.core.serialize().gameState as CState;
+    expect(state.rec).toEqual({ now: 9_000, names: ["Ana", "Ben"], content: decks });
+    expect(state.endsAt).toBe(10_000); // the game's first deadline is built from the post-wait time
+    expect(c.h.core.serialize().seated).toEqual([c.h.id("c1"), c.h.id("c2")]);
+  });
+
+  it("drops the start when the settings changed during the wait", async () => {
+    const c = contentLobby();
+    const r = pressStart(c);
+    c.h.host("s1", { cmd: "updateSettings", settings: { target: 5 } });
+    c.load.resolve();
+    expect(await r.pending).toEqual({ persist: false });
+    expect(phaseOf(c)).toBe("lobby");
+    expect(errorsTo(c.h, "s1")).toEqual([{ code: "CANT_START", message: START_ERRORS.changed }]);
+  });
+
+  it("drops the start when the game changed during the wait", async () => {
+    const c = contentLobby();
+    const r = pressStart(c);
+    c.h.host("s1", { cmd: "selectGame", gameId: "other" });
+    c.load.resolve();
+    expect(await r.pending).toEqual({ persist: false });
+    expect(phaseOf(c)).toBe("lobby");
+    expect(errorsTo(c.h, "s1")).toEqual([{ code: "CANT_START", message: START_ERRORS.changed }]);
+  });
+
+  it("drops the start when the host changed during the wait", async () => {
+    const c = contentLobby();
+    const r = pressStart(c);
+    c.h.player("c3", "Cy", { hostKey: "HOSTKEY" }, 60); // a device presenting the host key takes over
+    expect(c.h.last("c1", "room")!.room.hostId).toBe(c.h.id("c3"));
+    c.load.resolve();
+    expect(await r.pending).toEqual({ persist: false });
+    expect(phaseOf(c)).toBe("lobby");
+    expect(errorsTo(c.h, "s1")).toEqual([{ code: "CANT_START", message: START_ERRORS.changed }]);
+    expect(errorsTo(c.h, "c3")).toEqual([]);
+  });
+
+  it("refuses with the usual text when a player left and too few are connected", async () => {
+    const c = contentLobby();
+    const r = pressStart(c);
+    c.h.core.disconnect("c2", 70);
+    c.load.resolve();
+    expect(await r.pending).toEqual({ persist: false });
+    expect(phaseOf(c)).toBe("lobby");
+    expect(errorsTo(c.h, "s1")).toEqual([{ code: "NOT_ENOUGH_PLAYERS", message: "Counter needs at least 2 players." }]);
+    expect(c.checks).toEqual([]); // check never ran
+  });
+
+  it("ignores a second Start while one is in flight, silently", async () => {
+    const c = contentLobby();
+    const first = pressStart(c, 50);
+    const second = pressStart(c, 51);
+    expect(second).toEqual({ persist: false });
+    expect(second.pending).toBeUndefined();
+    expect(c.calls).toHaveLength(1);
+    expect(errorsTo(c.h, "s1")).toEqual([]);
+    c.load.resolve();
+    expect(await first.pending).toEqual({ persist: true });
+    expect(phaseOf(c)).toBe("playing");
+  });
+
+  it("sends a check refusal to the member who pressed Start and nobody else, and stays in the lobby", async () => {
+    const c = contentLobby("Pick at least one deck.");
+    const r = pressStart(c);
+    c.load.resolve();
+    expect(await r.pending).toEqual({ persist: false });
+    expect(phaseOf(c)).toBe("lobby");
+    expect(errorsTo(c.h, "s1")).toEqual([{ code: "CANT_START", message: "Pick at least one deck." }]);
+    expect(errorsTo(c.h, "c1")).toEqual([]);
+    expect(errorsTo(c.h, "c2")).toEqual([]);
+  });
+
+  it("tells the starter the decks didn't load, without leaking the cause, and allows another try", async () => {
+    const c = contentLobby();
+    const r = pressStart(c);
+    c.load.reject(new Error("secret internal detail"));
+    expect(await r.pending).toEqual({ persist: false });
+    expect(phaseOf(c)).toBe("lobby");
+    expect(errorsTo(c.h, "s1")).toEqual([{ code: "CANT_START", message: START_ERRORS.loadFailed }]);
+    // The in-flight flag was cleared: the next Start loads again and succeeds.
+    const again = pressStart(c, 200);
+    expect(c.calls).toHaveLength(2);
+    c.load.resolve();
+    expect(await again.pending).toEqual({ persist: true });
+    expect(phaseOf(c)).toBe("playing");
+  });
+
+  it("gives check and setup the players connected after the wait, in join order", async () => {
+    const c = contentLobby();
+    const r = pressStart(c);
+    c.h.player("c3", "Cy", {}, 60); // joined during the wait
+    c.h.core.disconnect("c2", 70); // left during the wait
+    c.load.resolve();
+    expect(await r.pending).toEqual({ persist: true });
+    expect(c.checks).toEqual([["Ana", "Cy"]]);
+    const state = c.h.core.serialize();
+    expect((state.gameState as CState).rec?.names).toEqual(["Ana", "Cy"]);
+    expect(state.seated).toEqual([c.h.id("c1"), c.h.id("c3")]);
+  });
+
+  it("sends the error to the starter's new connection when they reconnected during the wait", async () => {
+    const c = contentLobby();
+    const r = pressStart(c);
+    const { token } = c.h.last("s1", "welcome")!;
+    c.h.screen("s1b", { token }, 60);
+    c.load.reject();
+    await r.pending;
+    expect(errorsTo(c.h, "s1b")).toEqual([{ code: "CANT_START", message: START_ERRORS.loadFailed }]);
+    expect(errorsTo(c.h, "s1").map((e) => e.code)).toEqual(["REPLACED"]);
+  });
+
+  it("starts a game without content at once, with no pending promise and no load", () => {
+    const h = setup({
+      loadContent: () => {
+        throw new Error("must not load");
+      },
+    });
+    h.screen("s1", { hostKey: "HOSTKEY" });
+    h.player("c1", "Ana");
+    h.player("c2", "Ben");
+    const r = h.host("s1", { cmd: "start" }, 0);
+    expect(r).toEqual({ persist: true });
+    expect(r.pending).toBeUndefined();
+    expect(h.last("s1", "room")!.room.phase).toBe("playing");
+    expect(h.last("c1", "view")!.payload).toEqual({ count: 0, viewer: h.id("c1") });
+  });
+
+  it("clears the in-flight flag when the game's check throws, so Start can be pressed again", async () => {
+    const thrower: AnyGame = {
+      ...counter,
+      content: {
+        request: () => ({ decks: "all" }),
+        check: () => {
+          throw new Error("bug in check");
+        },
+      },
+    };
+    const h = setup({ game: thrower, loadContent: () => Promise.resolve(decks) });
+    h.screen("s1", { hostKey: "HOSTKEY" });
+    h.player("c1", "Ana");
+    h.player("c2", "Ben");
+    const first = h.host("s1", { cmd: "start" }, 0);
+    await expect(first.pending).rejects.toThrow("bug in check");
+    const again = h.host("s1", { cmd: "start" }, 10);
+    expect(again.pending).toBeInstanceOf(Promise); // not ignored as "already starting"
+    await expect(again.pending).rejects.toThrow("bug in check");
+    expect(h.core.serialize().phase).toBe("lobby");
+  });
+});
+
+describe("RoomCore: settings that change nothing", () => {
+  it("neither saves nor broadcasts them", () => {
+    const h = setup();
+    h.screen("s1", { hostKey: "HOSTKEY" });
+    const { settings } = h.core.serialize();
+    expect(h.host("s1", { cmd: "updateSettings", settings: settings as never }, 10).persist).toBe(false);
+  });
+});
+
+describe("RoomCore: kick reason", () => {
+  it("tells the game who was kicked and who a restart dropped, and gives no reason for a disconnect", () => {
+    const h = setup({ game: reasonGame });
+    h.screen("s1", { hostKey: "HOSTKEY" });
+    h.player("c1", "Ana");
+    h.player("c2", "Ben");
+    h.player("c3", "Cy");
+    h.host("s1", { cmd: "start" }, 0);
+    h.host("s1", { cmd: "kick", playerId: h.id("c2") }, 10);
+    h.core.disconnect("c1", 20);
+    const reasons = (h.core.serialize().gameState as CState).reasons!;
+    expect(reasons[h.id("c2")]).toBe("kicked");
+    expect(Object.keys(reasons)).toContain(h.id("c1"));
+    expect(reasons[h.id("c1")]).toBeUndefined();
+
+    const out2: Outbox = { send: () => {}, close: () => {} };
+    const reopen = (live: string[]) => {
+      const core = new RoomCore("ABCD", h.deps, out2, { saved: h.core.serialize(), now: 5_000, live: new Set(live) });
+      return (core.serialize().gameState as CState).reasons!;
+    };
+    const restarted = reopen(["stranger"]); // an open socket that never said hello is nobody
+    expect(restarted[h.id("c3")]).toBe("restored");
+    // The TV's socket survived, so the room only slept: Cy closed their phone, which woke it.
+    const woken = reopen(["s1"]);
+    expect(Object.keys(woken)).toContain(h.id("c3"));
+    expect(woken[h.id("c3")]).toBeUndefined();
   });
 });

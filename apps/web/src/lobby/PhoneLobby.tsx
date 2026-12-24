@@ -5,19 +5,24 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { getClientGame } from "../games";
 import { focusAfterKick, kickablePlayers, pendingKick } from "../kick/kick";
 import { KickChipButton, KickConfirmDialog } from "../kick/KickDialogs";
+import { ErrorBoundary } from "../lib/ErrorBoundary";
 import { publicOrigin } from "../lib/origin";
 import { HostPanel } from "./HostPanel";
+import { HowTo } from "./HowTo";
 import { Results } from "./Results";
+import type { StartError } from "./startState";
 
-export function PhoneLobby({ room, you, isHost, online, sendHost }: {
+export function PhoneLobby({ room, you, isHost, online, sendHost, startError }: {
   room: RoomSnapshot;
   you: You;
   isHost: boolean;
   online: boolean;
   sendHost(cmd: HostCommand): void;
+  startError: StartError | null;
 }) {
   const me = room.players.find((p) => p.id === you.id);
   const game = getClientGame(room.gameId);
+  const Summary = game?.LobbySummary;
   const [showCode, setShowCode] = useState(false);
   // Host only: tapping a player's chip asks to kick them. The list updates from the server's snapshot.
   const kickable = kickablePlayers(room, you.id);
@@ -59,12 +64,18 @@ export function PhoneLobby({ room, you, isHost, online, sendHost }: {
               <strong className="room-code-sm">{room.code}</strong>
             </div>
           )}
-          <HostPanel room={room} sendHost={sendHost} online={online} />
+          <HostPanel room={room} sendHost={sendHost} online={online} startError={startError} />
         </>
       ) : (
         <div className="card waiting-card">
-          {game && <p className="waiting-game">{game.emoji} {game.meta.name}</p>}
-          <p>Waiting for the host to start…</p>
+          {game && <HowTo game={game} />}
+          {Summary && (
+            // A game's own component: a bug in it must not blank the waiting card.
+            <ErrorBoundary>
+              <Summary settings={room.settings} />
+            </ErrorBoundary>
+          )}
+          <p className="waiting-dots">Waiting for the host to start</p>
         </div>
       )}
       <h3>Players</h3>

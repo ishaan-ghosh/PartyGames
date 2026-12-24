@@ -225,3 +225,55 @@ describe("installAudioUnlock re-arms after iOS suspends the context", () => {
     expect(ctx.createOscillator).toHaveBeenCalled();
   });
 });
+
+describe("Fill Me In effects", () => {
+  beforeEach(() => vi.resetModules());
+  afterEach(() => vi.unstubAllGlobals());
+
+  // A fake AudioContext that records when each oscillator note starts.
+  async function play(name: "card" | "pop" | "fanfare") {
+    // A fresh module each call: sound.ts keeps its AudioContext in module scope.
+    vi.resetModules();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+    const starts: number[] = [];
+    class FakeContext {
+      state = "running";
+      currentTime = 0;
+      destination = {};
+      addEventListener() {}
+      resume = async () => {};
+      createGain() {
+        return {
+          gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+          connect: () => ({}),
+        };
+      }
+      createOscillator() {
+        return {
+          type: "",
+          frequency: { value: 0 },
+          connect: (node: unknown) => node,
+          start: (t: number) => void starts.push(t),
+          stop() {},
+        };
+      }
+    }
+    vi.stubGlobal("AudioContext", FakeContext);
+    const sound = await import("./sound");
+    sound.playSound(name);
+    return starts;
+  }
+
+  it.each(["card", "pop", "fanfare"] as const)("plays at least two notes for %s, in order", async (name) => {
+    const starts = await play(name);
+    expect(starts.length).toBeGreaterThanOrEqual(2);
+    expect(starts).toEqual([...starts].sort((a, b) => a - b));
+  });
+
+  it("makes the fanfare the longest of the three", async () => {
+    const [card, pop, fanfare] = [await play("card"), await play("pop"), await play("fanfare")];
+    expect(fanfare.length).toBeGreaterThan(card.length);
+    expect(fanfare.length).toBeGreaterThan(pop.length);
+    expect(Math.max(...fanfare)).toBeGreaterThan(Math.max(...card, ...pop));
+  });
+});

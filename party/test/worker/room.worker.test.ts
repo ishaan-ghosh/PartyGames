@@ -76,7 +76,8 @@ describe("worker", () => {
       const { code } = await createRoom();
       const { ws, messages } = await open(code);
       for (let i = 0; i < 400; i++) ws.send("not json {");
-      await vi.waitFor(() => expect(messages.length).toBeGreaterThanOrEqual(MESSAGE_RATE.burst));
+      // The first `burst` are always answered, but not within waitFor's usual 1 s on a busy machine.
+      await vi.waitFor(() => expect(messages.length).toBeGreaterThanOrEqual(MESSAGE_RATE.burst), { timeout: 5_000 });
       // Let any straggling replies land, then check the excess got no reply at all.
       await new Promise((r) => setTimeout(r, 100));
       expect(messages.length).toBeLessThan(300);

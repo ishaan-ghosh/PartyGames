@@ -3,7 +3,7 @@ import PartySocket from "partysocket";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { storage } from "../lib/storage";
 import { Outbox, type LooseSend } from "./outbox";
-import { FATAL_ERRORS, forgetOnFatalError, initialRoomState, reduceServerMsg, type ClientRoomState } from "./roomState";
+import { FATAL_ERRORS, clearStartError, forgetOnFatalError, initialRoomState, reduceServerMsg, type ClientRoomState } from "./roomState";
 
 export interface HelloInfo { role: "screen" | "player"; name?: string; avatar?: Avatar }
 export interface RoomConnection extends ClientRoomState {
@@ -105,6 +105,8 @@ export function useRoom(code: string, hello: HelloInfo | null): RoomConnection {
     outboxRef.current?.send(JSON.stringify({ type: "action", payload }), opts);
   }, []);
   const sendHost = useCallback((cmd: HostCommand) => {
+    // The previous Start's error (if any) ends with this press; the new outcome brings its own.
+    if (cmd.cmd === "start") setState(clearStartError);
     outboxRef.current?.sendNow(JSON.stringify({ type: "host", cmd }));
   }, []);
   // Not queued: a resync from before a reconnect is moot, since the room re-sends sync events on hello.

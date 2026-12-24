@@ -1,10 +1,12 @@
-import { LIMITS, type ServerMsg } from "@party/shared";
+import { LIMITS, type GameContent, type ServerMsg } from "@party/shared";
 import { Server, type Connection, type WSMessage } from "partyserver";
+import { LIBRARY_NAME } from "./deck-library";
 import type { Env } from "./env";
 import { DEFAULT_GAME_ID, games } from "./games";
 import { MessageLimiter, POLICY_CLOSE, RejectLog } from "./rate-limit";
 import { RoomCore, type SavedRoom } from "./room-core";
 import { ROOM_KEY, SavePlanner, getBatched, partKey } from "./save-plan";
+import { CONTENT_TIMEOUT_MS, withTimeout } from "./timeout";
 
 /** Durable Object storage takes at most 128 keys per get or put call. */
 const PUT_BATCH = 128;
@@ -98,7 +100,17 @@ export class Room extends Server<Env> {
       this.name,
       {
         newId: () => crypto.randomUUID(),
-        newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0]!,
+        newSeed: () => crypto.randomUUID().replaceAll("-", ""),
+        // The deck library over Durable Object RPC (spec §4). While this waits, the timer inside
+        // withTimeout keeps the object awake, so the room can't hibernate mid-start and lose RoomCore's
+        // in-flight flag. The cast is for the RPC type: workers-types wraps a method's result in
+        // `Rpc.Result<…>`, which is a disposable form of GameContent, not GameContent itself.
+        loadContent: (req) =>
+          withTimeout(
+            this.env.DeckLibrary.get(this.env.DeckLibrary.idFromName(LIBRARY_NAME)).load(req) as Promise<GameContent>,
+            CONTENT_TIMEOUT_MS,
+          ),
+        now: () => Date.now(),
         games,
         defaultGameId: DEFAULT_GAME_ID,
       },
@@ -156,6 +168,10 @@ export class Room extends Server<Env> {
     const r = this.core.message(sid, data, now);
     if (r.dirty && !r.persist) this.saveSoon();
     void this.after(r.persist);
+    // An async Start: save and re-arm the alarm once it has finished (or been refused). RoomCore
+    // turns load failures into CANT_START itself; a rejection here is a bug in check/setup, so log it
+    // rather than leave an unhandled rejection.
+    if (r.pending) void r.pending.then((h) => this.after(h.persist), (e: unknown) => console.error("async start failed", e));
   }
 
   // A socket's close can arrive after its _pk reconnected on a new socket: it carries the old socket

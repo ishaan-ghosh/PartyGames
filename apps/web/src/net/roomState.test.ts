@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RoomSnapshot } from "@party/shared";
-import { FATAL_ERRORS, forgetOnFatalError, initialRoomState, reduceServerMsg } from "./roomState";
+import { FATAL_ERRORS, START_ERRORS, clearStartError, forgetOnFatalError, initialRoomState, reduceServerMsg } from "./roomState";
 
 const room = (phase: "lobby" | "playing"): RoomSnapshot => ({
   code: "ABCD", hostId: "a", mode: "phones", phase, gameId: "doodle-dash", settings: {},
@@ -141,5 +141,67 @@ describe("forgetOnFatalError", () => {
     const store = spyStore();
     forgetOnFatalError(store, "ABCD", "screen", "ROOM_NOT_FOUND");
     expect(store.calls).toEqual(["clearRoom ABCD"]);
+  });
+});
+
+describe("start errors", () => {
+  const err = (s: ReturnType<typeof reduceServerMsg>, code: "CANT_START" | "NOT_ENOUGH_PLAYERS" | "NOT_HOST", message = "m") =>
+    reduceServerMsg(s, { type: "error", code, message }, 0);
+  const inRoom = (phase: "lobby" | "playing") => reduceServerMsg(initialRoomState, { type: "room", room: room(phase), now: 0 }, 0);
+
+  it("lists the two codes a refused Start sends", () => {
+    expect([...START_ERRORS].sort()).toEqual(["CANT_START", "NOT_ENOUGH_PLAYERS"]);
+  });
+
+  it("keeps CANT_START and NOT_ENOUGH_PLAYERS across room updates while the phase stays the same", () => {
+    for (const code of ["CANT_START", "NOT_ENOUGH_PLAYERS"] as const) {
+      let s = err(inRoom("lobby"), code, "Pick at least one deck.");
+      s = reduceServerMsg(s, { type: "room", room: room("lobby"), now: 0 }, 0);
+      s = reduceServerMsg(s, { type: "room", room: room("lobby"), now: 0 }, 0);
+      expect(s.error).toEqual({ code, message: "Pick at least one deck." });
+    }
+  });
+
+  it("clears a start error when the phase changes", () => {
+    let s = err(inRoom("lobby"), "CANT_START");
+    s = reduceServerMsg(s, { type: "room", room: room("playing"), now: 0 }, 0);
+    expect(s.error).toBeNull();
+  });
+
+  it("clears a start error when the host changes", () => {
+    let s = err(inRoom("lobby"), "CANT_START");
+    s = reduceServerMsg(s, { type: "room", room: { ...room("lobby"), hostId: "b" }, now: 0 }, 0);
+    expect(s.error).toBeNull();
+  });
+
+  it("clears a start error that arrived before any room snapshot", () => {
+    let s = err(initialRoomState, "CANT_START");
+    s = reduceServerMsg(s, { type: "room", room: room("lobby"), now: 0 }, 0);
+    expect(s.error).toBeNull();
+  });
+
+  it("still clears other transient errors on the next room update", () => {
+    let s = err(inRoom("lobby"), "NOT_HOST");
+    s = reduceServerMsg(s, { type: "room", room: room("lobby"), now: 0 }, 0);
+    expect(s.error).toBeNull();
+  });
+
+  it("still keeps fatal errors across a phase change", () => {
+    let s = reduceServerMsg(inRoom("lobby"), { type: "error", code: "KICKED", message: "gone" }, 0);
+    s = reduceServerMsg(s, { type: "room", room: room("playing"), now: 0 }, 0);
+    expect(s.error?.code).toBe("KICKED");
+  });
+
+  it("clearStartError drops a start error and leaves other errors and state alone", () => {
+    const started = err(inRoom("lobby"), "CANT_START");
+    const cleared = clearStartError(started);
+    expect(cleared.error).toBeNull();
+    expect(cleared.room).toBe(started.room);
+    const other = err(inRoom("lobby"), "NOT_HOST");
+    expect(clearStartError(other)).toBe(other);
+    const none = inRoom("lobby");
+    expect(clearStartError(none)).toBe(none);
+    const fatal = reduceServerMsg(inRoom("lobby"), { type: "error", code: "KICKED", message: "gone" }, 0);
+    expect(clearStartError(fatal)).toBe(fatal);
   });
 });

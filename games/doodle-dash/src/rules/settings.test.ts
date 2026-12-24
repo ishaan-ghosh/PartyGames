@@ -47,4 +47,10 @@ describe("settings", () => {
     expect(pool.filter((w) => w.toLowerCase() === "apple")).toHaveLength(1);
     expect(pool).not.toContain("astronaut");
   });
+
+  it("keeps every field an update leaves out", () => {
+    const prev = parseSettings({ rounds: 5, drawTime: 120, difficulty: "hard", customWords: ["lamp"] });
+    expect(parseSettings({}, prev)).toEqual(prev);
+    expect(parseSettings({ rounds: 2 }, prev)).toEqual({ ...prev, rounds: 2 });
+  });
 });

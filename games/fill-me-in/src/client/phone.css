@@ -1,0 +1,107 @@
+/*
+ * Fill Me In, player phone. One thumb, no page scroll: the root is exactly one viewport tall (minus the
+ * shell's bottom chrome band), and only the hand grid or the answer list scrolls when it must.
+ * Colors: pink prompt (in fill.css via PromptCard), light raised answer tiles, the platform dark theme.
+ */
+.phone.fmi-phone {
+  display: flex;
+  flex-direction: column;
+  align-content: normal;
+  gap: var(--space-3);
+  height: calc(100vh - var(--stage-chrome-bottom, 0px));
+  height: calc(100dvh - var(--stage-chrome-bottom, 0px));
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  padding: max(var(--space-3), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right)) var(--space-2) max(var(--space-4), env(safe-area-inset-left));
+}
+.fmi-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.fmi-ph-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 48px; }
+.fmi-ph-round { font: 600 1rem var(--font-display); color: var(--text-dim); }
+.fmi-ph-myscore { font: 700 1.3rem var(--font-display); }
+.fmi-ph-spectator { flex: none; margin: 0; padding: var(--space-3); border-radius: var(--radius); background: var(--bg-raised-2); text-align: center; font: 600 1rem var(--font-display); }
+/* The bottom padding leaves room for the card's 8px edge, which this scroll box would otherwise cut off. */
+.fmi-ph-prompt { flex: none; max-height: 30vh; max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 8px; }
+.fmi-ph-role { flex: none; margin: 0; color: var(--text-dim); font: 600 0.95rem var(--font-display); }
+.fmi-ph-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+
+.fmi-ph-big { margin: 0; font: 700 1.6rem var(--font-display); text-align: center; }
+.fmi-ph-status { margin: 0; color: var(--text-dim); font: 600 1rem var(--font-display); text-align: center; }
+.fmi-ph-waiting, .fmi-ph-judge, .fmi-ph-score { display: grid; align-content: start; justify-items: stretch; gap: var(--space-3); min-height: 0; overflow-y: auto; }
+
+/* ---- Play ---- */
+.fmi-ph-play { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.fmi-ph-hand { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 3px 3px 6px; }
+.fmi-ph-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); align-content: start; }
+.fmi-ph-card {
+  position: relative;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 3px solid transparent;
+  border-radius: var(--radius);
+  background: #fffaf3;
+  color: #1b1630;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  font: 600 1rem/1.2 var(--font-display);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fmi-ph-card:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.fmi-ph-card[aria-pressed="true"] { border-color: var(--pink); background: #ffe3ee; transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+.fmi-ph-num, .fmi-ph-chipnum {
+  display: inline-grid; place-items: center;
+  min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px;
+  background: var(--pink); color: #fff; font: 700 0.95rem var(--font-display);
+}
+.fmi-ph-num { position: absolute; top: -9px; right: -7px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
+
+.fmi-ph-actions { flex: none; display: grid; gap: var(--space-2); padding-bottom: var(--space-1); }
+.fmi-ph-actions .btn { width: 100%; }
+/* A long podium scrolls instead of being cut off. */
+.fmi-ph-body > .fmi-podium { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; padding: 2px 2px 8px; }
+.fmi-ph-writeins { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.fmi-ph-chip {
+  width: 100%; min-height: 48px; display: flex; align-items: center; gap: var(--space-2);
+  padding: 6px 12px; border: 2px solid var(--pink); border-radius: var(--radius);
+  background: #ffe3ee; color: #1b1630; font: 600 1rem var(--font-display); text-align: left; cursor: pointer;
+}
+.fmi-ph-chiptext { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmi-ph-writeform { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+.fmi-ph-writeform .btn { width: auto; }
+
+.fmi-ph-mine { padding: var(--space-4); border-radius: var(--radius); background: #fffaf3; color: #1b1630; font: 600 1.2rem/1.3 var(--font-display); overflow-wrap: anywhere; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
+
+/* ---- Reveal, pick ---- */
+.fmi-ph-reveal { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.fmi-ph-answers { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 3px; display: grid; align-content: start; gap: var(--space-2); }
+.fmi-ph-answers > li { min-width: 0; }
+.fmi-ph-answers .btn { width: 100%; margin-top: var(--space-2); }
+.fmi-ph-tag { display: inline-block; margin: var(--space-1) var(--space-1) 0 0; padding: 2px 10px; border-radius: 999px; background: #3a3556; color: #fff; font: 700 0.8rem var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; }
+.fmi-ph-tag-bet { background: var(--pink); }
+.fmi-ph-current {
+  padding: var(--space-5) var(--space-4); border-radius: var(--radius-lg);
+  background: #fffaf3; color: #1b1630; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+  font: 700 clamp(1.4rem, 6vw, 2rem)/1.2 var(--font-display); text-align: center; overflow-wrap: anywhere;
+  animation: fmi-ph-in 0.35s var(--ease-spring);
+}
+@keyframes fmi-ph-in { from { transform: translateY(-14px) scale(0.96); opacity: 0; } }
+.fmi-ph-judge .btn-xl { min-height: 64px; }
+
+/* ---- Score ---- */
+.fmi-ph-gain { margin: 0; text-align: center; font: 700 4rem/1 var(--font-display); color: var(--good); animation: fmi-ph-in 0.5s var(--ease-spring); }
+
+/* Short phones, or a phone browser with its toolbars showing: the hand gets the height. */
+@media (max-height: 740px) {
+  .phone.fmi-phone { gap: var(--space-2); }
+  .fmi-ph-prompt { max-height: 24vh; max-height: 24dvh; }
+  .fmi-ph-prompt .fmi-prompt { padding: var(--space-3) var(--space-4); }
+  .fmi-ph-prompt .fmi-prompt-text { font-size: 1.15rem; line-height: 1.3; }
+  .fmi-ph-card { min-height: 52px; padding: 6px 10px; font-size: 0.95rem; }
+  /* Write-in and Play share a row. */
+  .fmi-ph-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fmi-ph-actions > * { grid-column: 1 / -1; }
+  .fmi-ph-actions > .btn:has(+ .btn), .fmi-ph-actions > .btn + .btn { grid-column: auto; padding: 0 var(--space-2); font-size: 1rem; }
+}

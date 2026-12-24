@@ -1,0 +1,136 @@
+/*
+ * Fill Me In: shared parts and the settings form. Phone and screen layouts live in phone.css and
+ * screen.css. Accent is the --pink token (#e53170). Prompt cards use it; answer cards are light
+ * raised tiles with large type; motion uses --ease-spring.
+ */
+
+.fmi-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.fmi-muted { color: var(--text-dim); font-size: 0.9rem; }
+
+/* ---- Prompt card ---- */
+.fmi-prompt {
+  background: var(--pink);
+  color: #fff;
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  box-shadow: 0 8px 0 #9e1f4e, var(--shadow);
+}
+.fmi-prompt-text { margin: 0; font: 600 clamp(1.25rem, 5vw, 1.7rem) / 1.35 var(--font-display); white-space: pre-wrap; overflow-wrap: anywhere; }
+.fmi-prompt-big { padding: var(--space-5) var(--space-6); }
+.fmi-prompt-big .fmi-prompt-text { font-size: clamp(2rem, 3.6vw, 3.6rem); line-height: 1.25; }
+.fmi-fill { display: inline-block; vertical-align: baseline; }
+.fmi-fill-empty { min-width: 3.2ch; border-bottom: 0.12em solid rgba(255, 255, 255, 0.85); margin: 0 0.1em; }
+.fmi-fill-filled {
+  background: #fffaf2;
+  color: #2a1030;
+  padding: 0 0.4em;
+  margin: 0 0.1em;
+  border-radius: 0.4em;
+  box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.3);
+  animation: fmi-drop 0.55s var(--ease-spring);
+}
+@keyframes fmi-drop { from { transform: translateY(-0.9em) scale(1.25); opacity: 0; } }
+
+/* ---- Answer tile: light, raised, large type ---- */
+.fmi-tile {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius);
+  background: #fffaf2;
+  color: #2a1030;
+  font: 600 clamp(1.1rem, 4.2vw, 1.4rem) / 1.25 var(--font-display);
+  text-align: left;
+  overflow-wrap: anywhere;
+  box-shadow: 0 5px 0 #c9b9a3, 0 10px 18px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s var(--ease-spring), box-shadow 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+button.fmi-tile { cursor: pointer; }
+button.fmi-tile:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 #c9b9a3, 0 4px 8px rgba(0, 0, 0, 0.3); }
+button.fmi-tile:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.fmi-tile.selected { outline: 4px solid var(--pink); outline-offset: 2px; transform: translateY(-3px); }
+.fmi-tile.mine { background: #d9d0e0; color: #5b4a66; box-shadow: 0 3px 0 #a99bb5; }
+.fmi-tile:disabled { cursor: not-allowed; }
+.fmi-tile:disabled:not(.mine) { opacity: 0.55; }
+.fmi-tile-text { display: block; }
+
+/* ---- Countdown ---- */
+.fmi-countdown { --game-accent: var(--pink); display: grid; place-items: center; }
+
+/* ---- Scoreboard ---- */
+.fmi-scores { list-style: none; margin: 0; padding: 0; display: grid; align-content: start; gap: var(--space-2); }
+.fmi-scores-many { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1); }
+.fmi-score-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-radius: var(--radius); background: var(--bg-raised); font: 600 1.15rem var(--font-display); }
+.fmi-score-row.judge { box-shadow: inset 0 0 0 2px var(--pink); }
+.fmi-score-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmi-score-num { font-weight: 700; font-size: 1.3rem; }
+/* Phones-only scoreboard: one row that scrolls sideways, so the hand keeps the height. */
+.fmi-scores-compact, .fmi-scores-compact.fmi-scores-many { flex: none; display: flex; gap: var(--space-2); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 2px; }
+.fmi-scores-compact::-webkit-scrollbar { display: none; }
+.fmi-scores-compact .fmi-score-row { flex: 1 0 auto; max-width: 60%; border-radius: 999px; }
+.fmi-scores-compact .fmi-score-row, .fmi-scores-many .fmi-score-row { padding: var(--space-1) var(--space-3); font-size: 0.95rem; }
+.fmi-scores-compact .fmi-score-num, .fmi-scores-many .fmi-score-num { font-size: 1.05rem; }
+
+/* ---- Podium: equal scores share a place and look alike ---- */
+.fmi-podium { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.fmi-podium-place { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-5); border-radius: var(--radius-lg); background: var(--bg-raised); font: 600 1.3rem var(--font-display); animation: fmi-rise 0.5s var(--ease-spring) backwards; }
+.fmi-podium-place.place-1 { background: var(--pink); color: #fff; font-size: 1.7rem; box-shadow: 0 6px 0 #9e1f4e; }
+.fmi-podium-place.place-2 { background: var(--bg-raised-2); }
+.fmi-podium-rank { min-width: 2ch; text-align: center; font-size: 1.8em; }
+.fmi-podium-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmi-podium-score { font-weight: 700; font-size: 1.3em; }
+.fmi-podium-place:nth-child(2) { animation-delay: 0.08s; }
+.fmi-podium-place:nth-child(3) { animation-delay: 0.16s; }
+@keyframes fmi-rise { from { transform: translateY(24px) scale(0.92); opacity: 0; } }
+
+/* ---- Notice and paused ---- */
+.fmi-notice, .fmi-paused { display: grid; place-items: center; justify-items: center; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-lg); background: var(--bg-raised); text-align: center; font: 700 clamp(1.5rem, 4vw, 2.4rem) var(--font-display); animation: fmi-rise 0.4s var(--ease-spring); }
+.fmi-notice { box-shadow: inset 0 0 0 3px var(--pink); }
+.fmi-paused p { color: var(--text-dim); }
+.fmi-paused-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--pink); animation: pulse 1.4s infinite; }
+
+/* ---- Settings form (TV host panel and phone host panel: one column of full-width controls) ---- */
+.fmi-settings { display: grid; gap: var(--space-4); }
+.fmi-field { display: grid; gap: var(--space-2); }
+.fmi-field-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.fmi-field-label { font-weight: 600; color: var(--text-dim); }
+.fmi-deck-tools { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.fmi-deck-tools button { min-height: 48px; min-width: 56px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-sm); background: var(--bg-raised-2); color: var(--text); font: 600 0.95rem var(--font-display); cursor: pointer; }
+.fmi-deck-tools button[aria-pressed="true"] { background: var(--pink); color: #fff; }
+.fmi-deck-tools button:disabled { opacity: 0.45; cursor: not-allowed; }
+.fmi-manage { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--space-2); color: var(--text-dim); font-size: 0.9rem; text-decoration: underline; }
+.fmi-manage-big { text-decoration: none; }
+.fmi-deck-tools button:focus-visible, .fmi-manage:focus-visible, .fmi-deck:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.fmi-decks { display: grid; gap: var(--space-2); max-height: min(40vh, 340px); overflow-y: auto; overscroll-behavior: contain; padding: 3px; }
+.fmi-deck { appearance: none; display: grid; grid-template-columns: 28px 1fr auto; grid-template-areas: "check name spice" "check counts counts"; align-items: center; column-gap: var(--space-3); row-gap: 2px; min-height: 56px; padding: var(--space-2) var(--space-3); border: 2px solid var(--line); border-radius: var(--radius); background: var(--bg-sunken); color: var(--text-dim); text-align: left; font: inherit; cursor: pointer; transition: transform 0.15s var(--ease-spring), background 0.15s; }
+.fmi-deck:active:not(:disabled) { transform: scale(0.98); }
+.fmi-deck:disabled { opacity: 0.55; cursor: not-allowed; }
+.fmi-deck.on { border-color: var(--pink); background: var(--bg-raised-2); color: var(--text); }
+.fmi-deck-check { grid-area: check; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--line); font-size: 0.85rem; font-weight: 700; }
+.fmi-deck.on .fmi-deck-check { background: var(--pink); border-color: var(--pink); color: #fff; }
+.fmi-deck-name { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 1rem var(--font-display); }
+.fmi-deck-counts { grid-area: counts; font-size: 0.8rem; color: var(--text-dim); }
+.fmi-spice { grid-area: spice; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.fmi-spice-mild { background: #0f3324; color: #8ff0c4; }
+.fmi-spice-spicy { background: #3d2a0a; color: #ffb96b; }
+.fmi-spice-wild { background: #4a1230; color: #ff9ac1; }
+.fmi-deck-empty, .fmi-deck-error { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius); background: var(--bg-sunken); }
+.fmi-deck-empty p, .fmi-deck-error p { font-weight: 600; }
+.fmi-deck-error p { color: var(--bad); }
+.fmi-manage-big, .fmi-deck-error .btn { text-decoration: none; }
+
+/* ---- Lobby summary on players' waiting cards ---- */
+.fmi-credits { color: var(--text-dim); font-size: 0.8rem; overflow-wrap: anywhere; }
+.fmi-lobby-decks { color: var(--text-dim); font-size: 0.95rem; overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fmi-fill-filled, .fmi-podium-place, .fmi-notice, .fmi-paused, .fmi-paused-dot { animation: none; }
+}

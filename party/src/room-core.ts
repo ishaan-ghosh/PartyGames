@@ -1,8 +1,12 @@
 import {
   ClientMsg,
+  CONTROL_OR_FORMAT,
+  CONTROL_OR_FORMAT_EXCEPT_EMOJI,
   LIMITS,
   type Avatar,
+  type ContentRequest,
   type ErrorCode,
+  type GameContent,
   type GameModule,
   type GameResult,
   type HelloMessage,
@@ -11,8 +15,7 @@ import {
   type RoomSnapshot,
   type SavePart,
   type ServerMsg,
-  type Viewer,
-} from "@party/shared";
+  type Viewer, type Seed } from "@party/shared";
 import { label, type Rejection } from "./rate-limit";
 
 export interface Outbox {
@@ -25,7 +28,11 @@ export interface Outbox {
 export type AnyGame = GameModule<any, any, any>;
 export interface CoreDeps {
   newId(): string;
-  newSeed(): number;
+  newSeed(): Seed;
+  /** Loads library content for a game with `content`. Rejects on failure or timeout. */
+  loadContent(req: ContentRequest): Promise<GameContent>;
+  /** The clock. Read once after an async start's wait; every other path gets `now` from its caller. */
+  now(): number;
   games: Record<string, AnyGame>;
   defaultGameId: string;
 }
@@ -71,8 +78,15 @@ export interface SavedRoom {
 /**
  * persist: save now. dirty: state changed by a quiet action (e.g. a stroke) that need not be saved
  * at once, but must be saved soon: the room may hibernate, which drops anything only in memory.
+ * pending: the rest of an async Start. The adapter awaits it, then handles its result like any other.
  */
-export interface Handled { persist: boolean; dirty?: boolean }
+export interface Handled { persist: boolean; dirty?: boolean; pending?: Promise<Handled> }
+
+/** CANT_START texts that RoomCore itself writes. Texts from a game's `content.check` pass through as they are. */
+export const START_ERRORS = {
+  loadFailed: "Couldn't load decks. Try again.",
+  changed: "Settings changed while starting. Press Start again.",
+} as const;
 const YES: Handled = { persist: true };
 const NO: Handled = { persist: false };
 const DIRTY: Handled = { persist: false, dirty: true };
@@ -91,9 +105,6 @@ export interface Restore {
 /** At most one answered `resync` per member per this long. Clients retry less often than this. */
 export const RESYNC_MIN_MS = 1000;
 const DEFAULT_AVATAR: Avatar = { emoji: "🙂", color: "#7f5af0" };
-const CONTROL_OR_FORMAT = /[\p{Cc}\p{Cf}]/gu;
-/** Control/format characters except ZWJ (U+200D) and VS16 (U+FE0F), which emoji sequences need. */
-const CONTROL_OR_FORMAT_EXCEPT_EMOJI = /(?![‍️])[\p{Cc}\p{Cf}]/gu;
 const AVATAR_EMOJI_MAX_CODE_POINTS = 16;
 
 function cleanName(raw: string): string {
@@ -109,6 +120,10 @@ function cleanAvatar(avatar: Avatar | undefined): Avatar {
   return { emoji: ok ? emoji : DEFAULT_AVATAR.emoji, color: avatar.color };
 }
 
+function notEnoughText(game: AnyGame): string {
+  return `${game.meta.name} needs at least ${game.meta.minPlayers} players.`;
+}
+
 function viewerOf(m: Member): Viewer {
   return m.kind === "screen" ? { kind: "screen" } : { kind: "player", playerId: m.id };
 }
@@ -118,6 +133,8 @@ export class RoomCore {
   private s: SavedRoom;
   /** Last answered `resync` per member id (in memory only). */
   private readonly lastResync = new Map<string, number>();
+  /** An async Start is waiting for content (in memory only; the wait is too short to outlive the object). */
+  private starting = false;
   /**
    * True if restoring changed the saved state (someone's socket was gone, an old save was upgraded),
    * so the adapter must save. A wake from hibernation with every socket still open changes nothing.
@@ -182,8 +199,11 @@ export class RoomCore {
       // Only for players who went offline just now: telling the game again about someone long gone
       // would restart its grace timers (e.g. Doodle Dash's drawer skip) on every wake.
       if (this.s.phase === "playing") {
+        // A restart drops everyone. If anyone's socket survived, the room only slept, and this is an
+        // ordinary disconnect: the close that woke it.
+        const reason = this.connected().length === 0 ? "restored" : undefined;
         for (const m of this.s.members) {
-          if (m.kind === "player" && dropped.has(m.id)) this.s.gameState = this.game.onPresence(this.s.gameState, m.id, false, restore.now);
+          if (m.kind === "player" && dropped.has(m.id)) this.s.gameState = this.game.onPresence(this.s.gameState, m.id, false, restore.now, reason);
         }
         this.checkOver();
       }
@@ -544,24 +564,23 @@ export class RoomCore {
         s.settings = game.defaultSettings;
         break;
       }
-      case "updateSettings":
+      case "updateSettings": {
         if (s.phase !== "lobby") return NO;
+        const before = JSON.stringify(s.settings);
         s.settings = this.game.parseSettings(cmd.settings, s.settings);
+        if (JSON.stringify(s.settings) === before) return NO;
         break;
+      }
       case "start": {
-        if (s.phase !== "lobby") return NO;
+        // A second Start while one waits for content is ignored, without an error.
+        if (s.phase !== "lobby" || this.starting) return NO;
         const players = this.connected("player").sort((a, b) => a.joinSeq - b.joinSeq);
-        const min = this.game.meta.minPlayers;
-        if (players.length < min) {
-          this.error(m.connId!, "NOT_ENOUGH_PLAYERS", `${this.game.meta.name} needs at least ${min} players.`);
+        if (players.length < this.game.meta.minPlayers) {
+          this.error(m.connId!, "NOT_ENOUGH_PLAYERS", notEnoughText(this.game));
           return NO;
         }
-        const infos: PlayerInfo[] = players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: true }));
-        s.gameState = this.game.setup(infos, s.settings, this.deps.newSeed(), now);
-        s.phase = "playing";
-        s.seated = players.map((p) => p.id);
-        s.lastResults = null;
-        this.checkOver();
+        if (this.game.content) return this.startWithContent(m);
+        this.beginGame(players, now);
         break;
       }
       case "skip":
@@ -583,7 +602,7 @@ export class RoomCore {
           this.out.close(target.connId);
         }
         if (s.phase === "playing" && target.kind === "player") {
-          s.gameState = this.game.onPresence(s.gameState, target.id, false, now);
+          s.gameState = this.game.onPresence(s.gameState, target.id, false, now, "kicked");
           this.checkOver();
         }
         break;
@@ -591,6 +610,72 @@ export class RoomCore {
     }
     this.broadcast(now);
     return YES;
+  }
+
+  private playerInfos(players: Member[]): PlayerInfo[] {
+    return players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: true }));
+  }
+
+  /** Seats `players` and starts the game. The synchronous start and the async one both end here. */
+  private beginGame(players: Member[], now: number, content?: GameContent): void {
+    const s = this.s;
+    s.gameState = this.game.setup(this.playerInfos(players), s.settings, this.deps.newSeed(), now, content);
+    s.phase = "playing";
+    s.seated = players.map((p) => p.id);
+    s.lastResults = null;
+    this.checkOver();
+  }
+
+  /**
+   * Start for a game with `content` (spec §4): records what the lobby looked like, then loads the
+   * decks and re-checks the lobby before the game begins, because other messages run during the wait.
+   * Returns at once; `pending` is the final result. Only `pending` clears `starting`.
+   */
+  private startWithContent(starter: Member): Handled {
+    const content = this.game.content!;
+    const from = { gameId: this.s.gameId, hostId: this.s.hostId, settings: JSON.stringify(this.s.settings) };
+    this.starting = true;
+    return { persist: false, pending: this.finishStart(starter.id, content, this.s.settings, from) };
+  }
+
+  private async finishStart(
+    starterId: string,
+    content: NonNullable<AnyGame["content"]>,
+    settings: unknown,
+    from: { gameId: string; hostId: string | null; settings: string },
+  ): Promise<Handled> {
+    try {
+      let loaded: GameContent;
+      try {
+        loaded = await this.deps.loadContent(content.request(settings));
+      } catch {
+        return this.refuseStart(starterId, "CANT_START", START_ERRORS.loadFailed);
+      }
+      // One reading of the clock for everything below, so deadlines and client clocks aren't skewed by the wait.
+      const now = this.deps.now();
+      const s = this.s;
+      if (s.phase !== "lobby" || s.gameId !== from.gameId || s.hostId !== from.hostId || JSON.stringify(s.settings) !== from.settings) {
+        return this.refuseStart(starterId, "CANT_START", START_ERRORS.changed);
+      }
+      const players = this.connected("player").sort((a, b) => a.joinSeq - b.joinSeq);
+      if (players.length < this.game.meta.minPlayers) {
+        return this.refuseStart(starterId, "NOT_ENOUGH_PLAYERS", notEnoughText(this.game));
+      }
+      const reason = content.check(s.settings, loaded, this.playerInfos(players));
+      if (reason !== null) return this.refuseStart(starterId, "CANT_START", reason);
+      this.beginGame(players, now, loaded);
+      this.broadcast(now);
+      return YES;
+    } finally {
+      this.starting = false;
+    }
+  }
+
+  /** A Start was refused after the wait. Only the member who pressed it hears, on their current connection if they have one. */
+  private refuseStart(starterId: string, code: ErrorCode, message: string): Handled {
+    const starter = this.s.members.find((x) => x.id === starterId);
+    if (starter?.connId) this.error(starter.connId, code, message);
+    return NO;
   }
 
   private transferHost(): void {

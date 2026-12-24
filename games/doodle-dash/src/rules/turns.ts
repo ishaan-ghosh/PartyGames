@@ -1,4 +1,4 @@
-import { Rng, type ActionResult, type PlayerInfo } from "@party/shared";
+import { Rng, type ActionResult, type PlayerInfo, type Seed } from "@party/shared";
 import { isLetter } from "./chars";
 import { wordPool } from "./settings";
 import {
@@ -28,7 +28,7 @@ export function hintSchedule(word: string, start: number, durationMs: number): n
   return [0.5, 0.75].slice(0, count).map((f) => start + Math.round(durationMs * f));
 }
 
-export function setup(players: PlayerInfo[], settings: DoodleSettings, seed: number, now: number): DoodleState {
+export function setup(players: PlayerInfo[], settings: DoodleSettings, seed: Seed, now: number): DoodleState {
   const s: DoodleState = {
     seed,
     settings: { ...settings, customWords: [...settings.customWords] },
