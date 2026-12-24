@@ -1,5 +1,4 @@
 import { Rng, type PlayerInfo, type Viewer } from "@party/shared";
-import { MARKET } from "./board";
 import { newGame, onRoll } from "./turn";
 import type { LoftySettings, LoftyState } from "./types";
 
@@ -56,11 +55,4 @@ export function roll(s: LoftyState, first: number, second: number, now = 1_000):
   return s;
 }
 
-/** Moves the storm somewhere it changes nothing (the Lantern Market, where it starts). */
-export function calmStorm(s: LoftyState): LoftyState {
-  s.storm = MARKET;
-  return s;
-}
-
 export const logKinds = (s: LoftyState): string[] => s.log.map((e) => e.kind);
-export const totalCoins = (s: LoftyState): number => Object.values(s.coins).reduce((a, b) => a + b, 0);

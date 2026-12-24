@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BUILD_MS, MOVE_MS, OFFER_MS, OFFLINE_MS, PODIUM_MS, ROLL_MS, STORM_MS } from "./constants";
 import { onPresence } from "./presence";
 import { land, moveOptions, nextTimerAt, onBuild, onBuy, onDone, onMove, onPass, onRoll, onSkip, onStorm, onTimer, posOf } from "./turn";
-import { calmStorm, logKinds, own, put, rigDice, roll, start } from "./testkit";
+import { logKinds, own, put, rigDice, roll, start } from "./testkit";
 import type { LoftyState } from "./types";
 
 /** Ends the current turn from any point by applying timeouts (bids 0 in auctions). */
@@ -308,7 +308,6 @@ describe("host Skip", () => {
   it("does nothing while paused", () => {
     const s = start({ n: 2 });
     onPresence(s, "p2", false, 100);
-    calmStorm(s);
     land(put(s, "p1", 8), 200);
     expect(s.phase).toBe("paused");
     onSkip(s, 300);
