@@ -104,6 +104,8 @@ test("screen + 3 phones: a purchase, an auction with a reload, a deal, and the p
   const nameOf = (p: Page) => names[phones.indexOf(p)]!;
   await expect(screen.getByTestId("lobby-player")).toHaveCount(3);
   await chooseLofty(screen);
+  await shot(screen, "e2e-tv-lobby");
+  await shot(phones[1]!, "e2e-phone-lobby");
   await screen.getByTestId("start-game").click();
 
   await expect(screen.getByTestId("lofty-screen")).toHaveAttribute("data-phase", "roll");
@@ -130,6 +132,7 @@ test("screen + 3 phones: a purchase, an auction with a reload, a deal, and the p
 
   // An auction: sealed until everyone has bid. The first bidder reloads and finds their bid still in.
   await playUntil(phones, "auction");
+  for (const p of phones) await expect(root(p)).toHaveAttribute("data-phase", "auction");
   const [ana, ben, cy] = phones as [Page, Page, Page];
   const coins = await Promise.all(phones.map(coinsOf));
   await bid(ana, 2);
@@ -154,6 +157,7 @@ test("screen + 3 phones: a purchase, an auction with a reload, a deal, and the p
 
   // A deal: the buyer sells their island to the next player for 40 coins.
   await playUntil(phones, "roll");
+  for (const p of phones) await expect(root(p)).toHaveAttribute("data-phase", "roll");
   const partner = phones[(phones.indexOf(buyer) + 1) % 3]!;
   const outsider = phones[(phones.indexOf(buyer) + 2) % 3]!;
   await buyer.getByTestId("tab-deals").click();
@@ -219,6 +223,8 @@ test("the TV's 3D board falls back to the flat one when it can't load or loses i
     expect(blocked).toBeGreaterThan(0);
     const canvas = screen.getByTestId("board-3d").locator("canvas");
     await expect(canvas).toBeVisible();
+    if (SHOTS) await screen.waitForTimeout(2_000);
+    await shot(screen, "e2e-tv-3d");
     await canvas.evaluate((c: HTMLCanvasElement) => c.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
     await expect(screen.getByTestId("board-flat")).toBeVisible();
     await expect(screen.getByTestId("board-3d")).toHaveCount(0);

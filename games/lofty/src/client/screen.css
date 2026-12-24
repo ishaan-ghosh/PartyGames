@@ -31,6 +31,10 @@
 .lf-card .lf-avatar-lg { width: 2.7em; height: 2.7em; font-size: 1.25em; }
 .lf-tv .lf-avatar-sm { width: 1.75em; height: 1.75em; font-size: 0.9em; }
 .lf-tv .lf-countdown { --game-accent: var(--lf-gold); }
+/* The kit's timer is sized in pixels; here it grows with the rest of the TV. */
+.lf-tv .lf-countdown .timer { width: 4.2em !important; height: 4.2em !important; }
+.lf-tv .lf-countdown svg { width: 100%; height: 100%; }
+.lf-tv .lf-countdown .timer span { font-size: 1.4em; }
 
 .lf-choices { display: flex; align-items: center; gap: 1em; }
 .lf-choices .lf-dice { flex-direction: column; gap: 0.5em; }

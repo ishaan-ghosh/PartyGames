@@ -1,8 +1,9 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
-  AdditiveBlending, BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, MathUtils, MeshBasicMaterial, MeshLambertMaterial,
-  OctahedronGeometry, SphereGeometry, TorusGeometry, Vector3, type Group, type PerspectiveCamera, type Texture,
+  AdditiveBlending, BoxGeometry, ConeGeometry, CustomBlending, CylinderGeometry, IcosahedronGeometry, MathUtils, MeshBasicMaterial,
+  MeshLambertMaterial, OctahedronGeometry, OneFactor, OneMinusSrcAlphaFactor, SphereGeometry, TorusGeometry, Vector3, type Group,
+  type PerspectiveCamera, type Texture,
 } from "three";
 import { ARCHIPELAGOS, BOARD, SPACES, type SpecialKind } from "../rules/board";
 import type { LoftyView, ViewPlayer } from "../rules/types";
@@ -20,7 +21,7 @@ import { ringPoint } from "./ring";
 
 /** Board units to world units; depth is stretched because the camera looks down at an angle. */
 const SCALE_X = 1 / 31.5;
-const SCALE_Z = 1 / 24.6;
+const SCALE_Z = 1 / 25.3;
 const flat = { x: 0, y: 0 };
 function toWorld(u: number, out: Vector3): Vector3 {
   ringPoint(u, flat);
@@ -57,7 +58,7 @@ const M = {
   dark: lambert("#3b2f4f"),
   white: lambert("#fff6ea", false),
   cream: lambert("#ffe9c9"),
-  cloud: new MeshLambertMaterial({ color: "#ffffff", emissive: "#8fb4d8", emissiveIntensity: 0.35, transparent: true, opacity: 0.93 }),
+  cloud: new MeshLambertMaterial({ color: "#ffffff", emissive: "#8fb4d8", emissiveIntensity: 0.35 }),
   leaf: lambert("#2f8a55"),
   leafLight: lambert("#7ed08f"),
   copper: lambert("#c96a35"),
@@ -75,7 +76,6 @@ const M = {
   stormDark: lambert("#241d42"),
   bolt: new MeshBasicMaterial({ color: "#fff27a" }),
   stormSwirl: new MeshBasicMaterial({ color: "#a18cff", transparent: true, opacity: 0.75 }),
-  unowned: lambert("#cfd6ee"),
 };
 const tints = ARCHIPELAGOS.map((a) => lambert(a.color));
 /** Player colors repeat across a game: one material each. */
@@ -89,9 +89,24 @@ let glow: Texture | undefined;
 const glowMap = () => (glow ??= glowTexture());
 
 type Vec = [number, number, number];
+/**
+ * Draw order. Signs go over the islands whatever is in front of them, then airships and the storm go
+ * over the signs, then an airship's badge over its hull.
+ */
+const SIGNS = 10;
+const FLYERS = 11;
+const BADGES = 12;
+
 /** One shared shape, placed. */
-function P({ g, m, at = [0, 0, 0], s = 1, r = [0, 0, 0] }: { g: keyof typeof G; m: MeshLambertMaterial | MeshBasicMaterial; at?: Vec; s?: number | Vec; r?: Vec }) {
-  return <mesh geometry={G[g]} material={m} position={at} scale={s} rotation={r} />;
+function P({ g, m, at = [0, 0, 0], s = 1, r = [0, 0, 0], order = 0 }: {
+  g: keyof typeof G;
+  m: MeshLambertMaterial | MeshBasicMaterial;
+  at?: Vec;
+  s?: number | Vec;
+  r?: Vec;
+  order?: number;
+}) {
+  return <mesh geometry={G[g]} material={m} position={at} scale={s} rotation={r} renderOrder={order} />;
 }
 
 // ── islands ──────────────────────────────────────────────────────────────
@@ -274,8 +289,9 @@ const Spot = memo(function Spot({ space, number, owner, lanterns, fonts }: {
           </sprite>
         </group>
       ))}
-      <sprite position={[0, -0.62, 1.15]} scale={LABEL_SIZE} renderOrder={10}>
-        <spriteMaterial map={label} depthTest={false} depthWrite={false} transparent />
+      <sprite position={[0, -0.62, 1.15]} scale={LABEL_SIZE} renderOrder={SIGNS}>
+        {/* Blended by hand: `transparent` (a sprite's default) would draw it after every airship. */}
+        <spriteMaterial map={label} transparent={false} depthTest={false} depthWrite={false} blending={CustomBlending} blendSrcAlpha={OneFactor} blendDstAlpha={OneMinusSrcAlphaFactor} />
       </sprite>
     </>
   );
@@ -322,8 +338,9 @@ function Airship({ player, slot, of, turn, fonts }: { player: ViewPlayer; slot: 
   const perRow = crowd ? 6 : 4;
   const row = Math.floor(slot / perRow);
   const goalX = ((slot % perRow) - (Math.min(perRow, of) - 1) / 2) * (crowd ? 1.05 : 1.3);
-  const goalY = (crowd ? 2.0 : 2.35) + row * 0.85;
-  const goalZ = -0.35 - row * 0.45;
+  // Low and a little in front, so a ship covers its own island rather than the sign of the one behind.
+  const goalY = 2.0 + row * 0.8;
+  const goalZ = 0.55 - row * 0.45;
   const size = (crowd ? 0.52 : 0.78) * (turn ? 1.18 : 1);
 
   useFrame(({ clock }, delta) => {
@@ -359,25 +376,25 @@ function Airship({ player, slot, of, turn, fonts }: { player: ViewPlayer; slot: 
   const hull = paint(player.avatar.color);
   return (
     <group ref={ship}>
-      <P g="ball" m={hull} s={[1.05, 0.62, 0.62]} />
-      <P g="hoop" m={M.white} at={[0.32, 0, 0]} s={[0.59, 0.59, 0.5]} r={[0, Math.PI / 2, 0]} />
-      <P g="hoop" m={M.white} at={[-0.32, 0, 0]} s={[0.59, 0.59, 0.5]} r={[0, Math.PI / 2, 0]} />
-      <P g="box" m={hull} at={[-1.0, 0.28, 0]} s={[0.42, 0.5, 0.07]} r={[0, 0, 0.35]} />
-      <P g="box" m={hull} at={[-1.0, -0.22, 0]} s={[0.42, 0.42, 0.07]} r={[0, 0, -0.35]} />
-      <P g="box" m={hull} at={[-1.0, 0.02, 0]} s={[0.42, 0.07, 0.95]} />
-      <P g="box" m={M.wood} at={[0.05, -0.82, 0]} s={[0.78, 0.26, 0.34]} />
-      <P g="box" m={M.dark} at={[-0.18, -0.66, 0]} s={[0.04, 0.24, 0.3]} />
-      <P g="box" m={M.dark} at={[0.28, -0.66, 0]} s={[0.04, 0.24, 0.3]} />
+      <P g="ball" m={hull} order={FLYERS} s={[1.05, 0.62, 0.62]} />
+      <P g="hoop" m={M.white} order={FLYERS} at={[0.32, 0, 0]} s={[0.59, 0.59, 0.5]} r={[0, Math.PI / 2, 0]} />
+      <P g="hoop" m={M.white} order={FLYERS} at={[-0.32, 0, 0]} s={[0.59, 0.59, 0.5]} r={[0, Math.PI / 2, 0]} />
+      <P g="box" m={hull} order={FLYERS} at={[-1.0, 0.28, 0]} s={[0.42, 0.5, 0.07]} r={[0, 0, 0.35]} />
+      <P g="box" m={hull} order={FLYERS} at={[-1.0, -0.22, 0]} s={[0.42, 0.42, 0.07]} r={[0, 0, -0.35]} />
+      <P g="box" m={hull} order={FLYERS} at={[-1.0, 0.02, 0]} s={[0.42, 0.07, 0.95]} />
+      <P g="box" m={M.wood} order={FLYERS} at={[0.05, -0.82, 0]} s={[0.78, 0.26, 0.34]} />
+      <P g="box" m={M.dark} order={FLYERS} at={[-0.18, -0.66, 0]} s={[0.04, 0.24, 0.3]} />
+      <P g="box" m={M.dark} order={FLYERS} at={[0.28, -0.66, 0]} s={[0.04, 0.24, 0.3]} />
       <group ref={prop} position={[-0.42, -0.82, 0]}>
-        <P g="box" m={M.white} s={[0.04, 0.5, 0.07]} />
-        <P g="box" m={M.white} s={[0.04, 0.07, 0.5]} />
+        <P g="box" m={M.white} order={FLYERS} s={[0.04, 0.5, 0.07]} />
+        <P g="box" m={M.white} order={FLYERS} s={[0.04, 0.07, 0.5]} />
       </group>
-      <sprite position={[0, 0.06, 0]} scale={1.12} renderOrder={12}>
+      <sprite position={[0, 0.06, 0]} scale={1.12} renderOrder={BADGES}>
         <spriteMaterial map={badge} depthTest={false} depthWrite={false} transparent opacity={player.connected ? 1 : 0.45} />
       </sprite>
       {turn && (
         <group ref={marker}>
-          <P g="cone" m={M.star} s={[0.34, 0.6, 0.34]} r={[Math.PI, 0, 0]} />
+          <P g="cone" m={M.star} order={FLYERS} s={[0.34, 0.6, 0.34]} r={[Math.PI, 0, 0]} />
         </group>
       )}
     </group>
@@ -410,7 +427,7 @@ function Storm({ space }: { space: number }) {
     u.current += left * (1 - Math.exp(-dt * 1.7));
     toWorld(u.current, g.position);
     const t = clock.elapsedTime;
-    g.position.y = 1.75 + Math.sin(t * 0.9) * 0.12;
+    g.position.y = 1.5 + Math.sin(t * 0.9) * 0.12;
     g.position.x += 0.35;
     puffs.current.rotation.y = t * 0.7;
     rings.current.rotation.y = -t * 2.4;
@@ -419,19 +436,19 @@ function Storm({ space }: { space: number }) {
     bolt.current.visible = beat < 0.12 || (beat > 0.2 && beat < 0.42);
   });
   return (
-    <group ref={cloud} scale={1.12}>
+    <group ref={cloud} scale={0.88}>
       <group ref={puffs}>
-        {PUFFS.map((p, i) => <P key={i} g="lowBall" m={p.dark ? M.stormDark : M.storm} at={p.at} s={p.s} />)}
+        {PUFFS.map((p, i) => <P key={i} g="lowBall" m={p.dark ? M.stormDark : M.storm} order={FLYERS} at={p.at} s={p.s} />)}
       </group>
       <group ref={rings}>
-        <P g="swirl" m={M.stormSwirl} at={[0, -0.25, 0]} s={1.45} />
-        <P g="swirl" m={M.stormSwirl} at={[0, -0.6, 0]} s={1.05} r={[0, 2.2, 0]} />
-        <P g="swirl" m={M.stormSwirl} at={[0, -0.92, 0]} s={0.66} r={[0, 4.1, 0]} />
+        <P g="swirl" m={M.stormSwirl} order={FLYERS} at={[0, -0.25, 0]} s={1.45} />
+        <P g="swirl" m={M.stormSwirl} order={FLYERS} at={[0, -0.6, 0]} s={1.05} r={[0, 2.2, 0]} />
+        <P g="swirl" m={M.stormSwirl} order={FLYERS} at={[0, -0.92, 0]} s={0.66} r={[0, 4.1, 0]} />
       </group>
       <group ref={bolt}>
-        <P g="box" m={M.bolt} at={[0.1, -0.5, 0.75]} s={[0.12, 0.62, 0.05]} r={[0, 0, -0.45]} />
-        <P g="box" m={M.bolt} at={[0.08, -0.85, 0.75]} s={[0.38, 0.1, 0.05]} r={[0, 0, -0.2]} />
-        <P g="box" m={M.bolt} at={[0.02, -1.2, 0.75]} s={[0.11, 0.66, 0.05]} r={[0, 0, -0.45]} />
+        <P g="box" m={M.bolt} order={FLYERS} at={[0.1, -0.5, 0.75]} s={[0.12, 0.62, 0.05]} r={[0, 0, -0.45]} />
+        <P g="box" m={M.bolt} order={FLYERS} at={[0.08, -0.85, 0.75]} s={[0.38, 0.1, 0.05]} r={[0, 0, -0.2]} />
+        <P g="box" m={M.bolt} order={FLYERS} at={[0.02, -1.2, 0.75]} s={[0.11, 0.66, 0.05]} r={[0, 0, -0.45]} />
       </group>
     </group>
   );
@@ -479,7 +496,7 @@ function Clouds() {
 // ── camera ───────────────────────────────────────────────────────────────
 
 const CAMERA = new Vector3(0, 35.8, 31.7);
-const LOOK = new Vector3(0, 0.2, 1.15);
+const LOOK = new Vector3(0, 0.2, 1.4);
 /** The stage's aspect ratio the framing was tuned for; narrower stages move the camera back. */
 const ASPECT = 1.5;
 
@@ -508,8 +525,8 @@ function Rig({ focus, stage }: { focus: number | null; stage: RefObject<HTMLDivE
     const target = focus === null ? ORIGIN : SPOTS[focus]!;
     lean.current.lerp(target, 1 - Math.exp(-Math.min(delta, 0.1) * 1.5));
     const { x, z } = lean.current;
-    camera.position.set(CAMERA.x + x * 0.24, CAMERA.y * back.current, CAMERA.z * back.current + z * 0.07);
-    camera.lookAt(LOOK.x + x * 0.05, LOOK.y, LOOK.z + z * 0.045);
+    camera.position.set(CAMERA.x + x * 0.24, CAMERA.y * back.current, CAMERA.z * back.current + z * 0.05);
+    camera.lookAt(LOOK.x + x * 0.05, LOOK.y, LOOK.z + z * 0.025);
   });
   return null;
 }
