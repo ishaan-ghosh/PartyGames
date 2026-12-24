@@ -5,6 +5,8 @@ Party games for one shared screen and everyone's phones. Host on a laptop hooked
 **Games:**
 - **Doodle Dash:** draw and guess.
 - **Fill Me In:** fill the blank, and bet on which answer the judge picks. It ships with no cards: add decks at `/decks` first (see below).
+- **Lofty:** buy floating islands, trade them, and mind the storm.
+- **Puff Up:** name something in the category and pass the puffer on before it pops.
 
 Specs live in `docs/superpowers/specs/`.
 
@@ -79,4 +81,6 @@ pnpm cf:deploy
 | `party/` | Cloudflare Worker, the `Room` Durable Object (`RoomCore` holds the logic) and the `DeckLibrary` Durable Object |
 | `games/doodle-dash/` | rules (`src/rules`) and screen/phone views (`src/client`) |
 | `games/fill-me-in/` | rules (`src/rules`) and screen/phone views (`src/client`) |
+| `games/lofty/` | rules (`src/rules`) and screen/phone views (`src/client`) |
+| `games/puff-up/` | rules (`src/rules`) and screen/phone views (`src/client`) |
 | `apps/web/` | the website: home, join, lobbies, game stage, `/decks` |
