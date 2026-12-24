@@ -33,6 +33,10 @@ export const storage = {
     return v === "screen" || v === "player" ? v : null;
   },
   setRole: (code: string, role: "screen" | "player") => safe.set(`pg:role:${code}`, role),
+  /** The deck edit key (/decks), typed once per device. Nothing else clears it but "Forget key". */
+  getDecksKey: () => safe.get("pg:decksKey"),
+  setDecksKey: (key: string) => safe.set("pg:decksKey", key),
+  clearDecksKey: () => safe.del("pg:decksKey"),
   getProfile(): Profile | null {
     try {
       const p = JSON.parse(safe.get("pg:profile") ?? "null") as Profile | null;
