@@ -18,19 +18,22 @@ export function useMoment(view: PuffView): (Moment & { key: number }) | null {
   return moment;
 }
 
+/** A finger rather than a mouse: typing needs an on-screen keyboard. */
+export const touchFirst = (): boolean => window.matchMedia?.("(pointer: coarse)").matches ?? false;
+
 export interface VisibleBox {
   top: number;
   height: number;
-  /** The shell's bottom buttons are behind the on-screen keyboard. */
-  chromeHidden: boolean;
+  /** An on-screen keyboard lies over the page, and over the shell's bottom buttons. */
+  keyboard: boolean;
 }
 
 function measure(): VisibleBox {
   const vv = window.visualViewport;
   const layout = Math.max(window.innerHeight, document.documentElement.clientHeight);
   // Zoomed in, the visual viewport is a crop of the page rather than what the keyboard leaves of it.
-  if (!vv || vv.scale > 1.05) return { top: 0, height: layout, chromeHidden: false };
-  return { top: Math.max(0, vv.offsetTop), height: vv.height, chromeHidden: layout - (vv.offsetTop + vv.height) > 72 };
+  if (!vv || vv.scale > 1.05) return { top: 0, height: layout, keyboard: false };
+  return { top: Math.max(0, vv.offsetTop), height: vv.height, keyboard: layout - (vv.offsetTop + vv.height) > 72 };
 }
 
 /**
@@ -43,7 +46,7 @@ export function useVisibleBox(): VisibleBox {
     const update = () =>
       setBox((old) => {
         const next = measure();
-        return old.top === next.top && old.height === next.height && old.chromeHidden === next.chromeHidden ? old : next;
+        return old.top === next.top && old.height === next.height && old.keyboard === next.keyboard ? old : next;
       });
     update();
     const vv = window.visualViewport;

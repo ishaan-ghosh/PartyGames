@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type M
 import type { PuffAction, PuffView, ViewAnswer, Vote } from "../rules";
 import { ANSWER_MAX } from "../rules/constants";
 import { answerSend, playerOf, ringSpot, spikedLine, turnNote, votable, voteSend, whoLine } from "./model";
-import { useVisibleBox } from "./motion";
+import { touchFirst, useVisibleBox } from "./motion";
 import { AnswerRow, Avatar, Paused, Podium, winnersLine } from "./parts";
 import { PopBurst, Puffer } from "./Puffer";
 import { usePuffSounds } from "./usePuffSounds";
@@ -52,7 +52,7 @@ export function PuffPhone(p: GameClientProps<PuffView>) {
   const onTap = (e: MouseEvent) => {
     const el = inputRef.current;
     if (!holding || !el || (e.target as Element).closest("button, input")) return;
-    if (!box.chromeHidden) el.blur();
+    if (!box.keyboard) el.blur();
     el.focus({ preventScroll: true });
   };
 
@@ -68,7 +68,7 @@ export function PuffPhone(p: GameClientProps<PuffView>) {
       data-turn={mine ? "mine" : "other"}
       data-spiked={spiked}
       data-size={sizeOf(box.height)}
-      data-chrome={box.chromeHidden ? "hidden" : "shown"}
+      data-keyboard={box.keyboard}
       // Taps on buttons and empty space must not take the focus from the input: that closes the keyboard.
       onMouseDown={(e) => { if (!(e.target as Element).closest("input")) e.preventDefault(); }}
       onClick={onTap}
@@ -83,7 +83,7 @@ export function PuffPhone(p: GameClientProps<PuffView>) {
           <Podium view={view} testId="phone-podium" me={me} />
         </div>
       ) : (
-        <PhoneRound p={p} me={me} mine={mine} inputRef={inputRef} />
+        <PhoneRound p={p} me={me} mine={mine} keyboard={box.keyboard} inputRef={inputRef} />
       )}
     </div>
   );
@@ -93,10 +93,11 @@ export function PuffPhone(p: GameClientProps<PuffView>) {
  * One layout from Ready to the pop and into the next round. Every slot keeps its place in the tree, so
  * the input is the same element for the whole game: the keyboard, once open, stays open.
  */
-function PhoneRound({ p, me, mine, inputRef }: {
+function PhoneRound({ p, me, mine, keyboard, inputRef }: {
   p: GameClientProps<PuffView>;
   me: string | null;
   mine: boolean;
+  keyboard: boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
   const { view } = p;
@@ -121,16 +122,15 @@ function PhoneRound({ p, me, mine, inputRef }: {
         <div className="pu-ph-head">
           <h1 className="pu-ph-cat" data-testid="phone-category">{view.category}</h1>
           <p className="pu-ph-who" data-testid="phone-who">
-            <Avatar player={holder} />
-            <strong>{who.title}</strong>
-            <span>{who.sub}</span>
+            <span className="pu-ph-holder"><Avatar player={holder} /> <strong>{who.title}</strong></span>
+            <span className="pu-ph-sub">{who.sub}</span>
           </p>
         </div>
       )}
       {me === null ? (
         <p className="pu-ph-watch" data-testid="spectator-note">You joined mid-game. You'll be in the next one!</p>
       ) : (
-        <AnswerForm view={view} me={me} mine={mine} inputRef={inputRef} onAnswer={(text) => send({ t: "answer", text }, answerSend(view))} />
+        <AnswerForm view={view} me={me} mine={mine} keyboard={keyboard} inputRef={inputRef} onAnswer={(text) => send({ t: "answer", text }, answerSend(view))} />
       )}
       {me !== null && view.phase === "puffing" ? (
         <VotePanel view={view} me={me} onVote={(answerId, vote) => send({ t: "vote", answerId, vote }, voteSend(answerId))} />
@@ -167,10 +167,11 @@ function PhonePuffer({ view, me }: { view: PuffView; me: string | null }) {
   );
 }
 
-function AnswerForm({ view, me, mine, inputRef, onAnswer }: {
+function AnswerForm({ view, me, mine, keyboard, inputRef, onAnswer }: {
   view: PuffView;
   me: string;
   mine: boolean;
+  keyboard: boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
   onAnswer: (text: string) => void;
 }) {
@@ -202,19 +203,21 @@ function AnswerForm({ view, me, mine, inputRef, onAnswer }: {
     setDraft("");
   };
 
+  // Not simply "not focused": iOS lets us focus the input without a tap, but shows no keyboard for it.
+  const needsTap = touchFirst() ? !keyboard : !focused;
   const placeholder = passing
     ? "Passing it on…"
-    : mine
-      ? "Type an answer"
-      : !focused
-        ? "Tap here to get ready"
+    : needsTap
+      ? mine ? "Tap to type!" : "Tap here to get ready"
+      : mine
+        ? "Type an answer"
         : view.phase === "ready" || view.phase === "puffing"
           ? "Think of one now"
           : "Next one's coming…";
   const note = problem ?? (view.phase === "puffing" ? turnNote(view, me) : null);
   return (
     <div className="pu-ph-answer">
-      <form className="pu-ph-form" onSubmit={submit}>
+      <form className="pu-ph-form" data-tap={needsTap} onSubmit={submit}>
         <input
           ref={inputRef}
           data-testid="answer-input"

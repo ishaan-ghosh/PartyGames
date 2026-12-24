@@ -52,7 +52,7 @@
 
 /* An answer's bubble: pops up over its author's seat, then flies off towards the list. */
 .pu-moment {
-  position: absolute; z-index: 3; display: grid; justify-items: center; gap: 0.1em; width: max-content; max-width: 52%;
+  position: absolute; z-index: 3; display: grid; justify-items: center; gap: 0.1em; width: max-content; max-width: 42%;
   padding: 0.35em 0.9em; border-radius: 1.2em; background: #fffaf0; color: var(--pu-ink); box-shadow: var(--shadow);
   font: 700 2rem/1.1 var(--font-display); font-size: clamp(1.5rem, 4.8vh, 4rem); text-align: center; pointer-events: none;
   animation: pu-fly 1.7s ease-in-out both;
@@ -87,6 +87,9 @@
 .pu-sc-said .pu-said-list { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 0.9vh; padding: 2px; font-size: 1.4rem; font-size: clamp(1.15rem, 3.3vh, 2.7rem); -webkit-mask-image: linear-gradient(to bottom, #000 90%, transparent); mask-image: linear-gradient(to bottom, #000 90%, transparent); }
 .pu-sc-said .pu-tag { font-size: 0.62em; }
 .pu-sc-said .pu-said { flex: none; align-self: start; max-width: 100%; animation: chip-in 0.4s var(--ease-spring); }
+/* useFitText measures these, so nothing in here may ease into its size: reduced motion (base.css) gives everything a tiny transition. */
+.pu-sc[data-phase="pop"] .pu-said { animation: none; }
+.pu-sc-said * { transition-property: none; }
 .pu-sc[data-phase="pop"] .pu-said-list { flex-flow: row wrap; align-content: start; -webkit-mask-image: none; mask-image: none; }
 /* ---- Podium and pause ---- */
 .pu-sc-final { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); align-items: center; gap: 3vw; }
