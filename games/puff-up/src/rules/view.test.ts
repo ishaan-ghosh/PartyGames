@@ -135,8 +135,9 @@ describe("the fuse stays secret", () => {
           const { numbers, keys } = walk(view(s, viewer));
           views++;
           // Scores, counts and turns are small. Times (the clock starts at T0), fuse lengths and seeds aren't.
-          for (const num of numbers) expect(num).toBeLessThan(1_000);
-          for (const key of keys) expect(key).not.toMatch(/(at|until|ends?|ms|deadline|fuse|marks?|seed|secret|timer|left)$/i);
+          // One check a view: one for every number and key took over 5 s on CI.
+          expect([...numbers].filter((num) => !(num < 1_000))).toEqual([]);
+          expect([...keys].filter((key) => /(at|until|ends?|ms|deadline|fuse|marks?|seed|secret|timer|left)$/i.test(key))).toEqual([]);
         }
       });
     }
