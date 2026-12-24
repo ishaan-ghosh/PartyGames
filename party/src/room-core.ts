@@ -1,5 +1,7 @@
 import {
   ClientMsg,
+  CONTROL_OR_FORMAT,
+  CONTROL_OR_FORMAT_EXCEPT_EMOJI,
   LIMITS,
   type Avatar,
   type ErrorCode,
@@ -91,9 +93,6 @@ export interface Restore {
 /** At most one answered `resync` per member per this long. Clients retry less often than this. */
 export const RESYNC_MIN_MS = 1000;
 const DEFAULT_AVATAR: Avatar = { emoji: "🙂", color: "#7f5af0" };
-const CONTROL_OR_FORMAT = /[\p{Cc}\p{Cf}]/gu;
-/** Control/format characters except ZWJ (U+200D) and VS16 (U+FE0F), which emoji sequences need. */
-const CONTROL_OR_FORMAT_EXCEPT_EMOJI = /(?![‍️])[\p{Cc}\p{Cf}]/gu;
 const AVATAR_EMOJI_MAX_CODE_POINTS = 16;
 
 function cleanName(raw: string): string {

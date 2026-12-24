@@ -31,6 +31,11 @@ export interface SettingsFormProps<S = unknown> {
   disabled: boolean;
 }
 
+/** Props of a game's lobby summary: the room's settings as this connection receives them. */
+export interface LobbySummaryProps {
+  settings: unknown;
+}
+
 export interface ClientGame {
   id: string;
   meta: GameMeta;
@@ -41,4 +46,6 @@ export interface ClientGame {
   Phone: ComponentType<GameClientProps<any>>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   Settings: ComponentType<SettingsFormProps<any>>;
+  /** Optional: shown under the game's name on players' waiting cards (e.g. Fill Me In's chosen decks). */
+  LobbySummary?: ComponentType<LobbySummaryProps>;
 }

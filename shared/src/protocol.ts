@@ -51,6 +51,8 @@ export type ErrorCode =
   | "BAD_MESSAGE"
   | "NOT_HOST"
   | "NOT_ENOUGH_PLAYERS"
+  /** The host's Start was refused with a reason (decks failed to load, too few cards, lobby changed). */
+  | "CANT_START"
   | "KICKED"
   | "REPLACED";
 
