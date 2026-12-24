@@ -52,11 +52,28 @@ describe("a blank line inside a card", () => {
     expect(cards([line("Answer 1.", 40, 700), line("Answer 2.", 60, 676), line("Answer 3.", 40, 600), line("Answer 4.", 60, 560)])).toHaveLength(4);
   });
 
+  it("does so on sheets with few cards, or where every card has one", () => {
+    const card = (n: number, x: number, top: number) => [line(`Answer ${n}`, x, top), line(`and on ${n}.`, x, top - 24)];
+    const whole = (n: number) => `Answer ${n} and on ${n}.`;
+    // A last page with one row; one card a page; a full sheet.
+    expect(cards([...card(1, 40, 700), line("Answer 2.", 190, 700), line("Answer 3.", 340, 700)])).toEqual([whole(1), "Answer 2.", "Answer 3."]);
+    expect(cards(card(1, 40, 700), card(2, 40, 700))).toEqual([whole(1), whole(2)]);
+    const sheet = Array.from({ length: 12 }, (_, i) => card(i + 1, 40 + (i % 3) * 150, 700 - Math.floor(i / 3) * 150)).flat();
+    expect(cards(sheet)).toHaveLength(12);
+  });
+
   it("keeps the cards of an evenly spaced list or grid apart", () => {
     const list = Array.from({ length: 12 }, (_, i) => line(`Answer ${i + 1}.`, 40, 700 - i * 24));
     expect(cards(list)).toHaveLength(12);
     const grid = Array.from({ length: 12 }, (_, i) => line(`Answer ${i + 1}.`, 40 + (i % 3) * 150, 700 - Math.floor(i / 3) * 25));
     expect(cards(grid)).toHaveLength(12);
+    expect(cards(list, [line("Answer 13.", 40, 700), line("Answer 14.", 40, 676)])).toHaveLength(14); // a short last page
+  });
+
+  it("isn't thrown by a page of rules in front of the cards", () => {
+    const rules = Array.from({ length: 6 }, (_, i) => line(`Rule ${i + 1}.`, 40, 700 - i * 24));
+    const sheet = [line("Answer 1", 40, 700), line("goes on.", 40, 676), line("Answer 2.", 40, 600)];
+    expect(cards(rules, sheet, [line("Answer 3.", 40, 700)]).slice(6)).toEqual(["Answer 1 goes on.", "Answer 2.", "Answer 3."]);
   });
 
   it("never takes a pick mark or a footer for the card's next paragraph", () => {

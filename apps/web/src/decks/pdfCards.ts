@@ -66,28 +66,29 @@ function dropTo(a: Line, b: Line): number | null {
 
 const sameLeft = (a: Line, b: Line) => Math.abs(a.x - b.x) <= 0.5 * a.size;
 
-/**
- * Whether a paragraph-sized gap on this page is a blank line inside a card. If such gaps outnumber the
- * wider ones, they are what separates the cards: a plain list, or a tight grid.
- */
-function cardsHaveParagraphs(lines: readonly Line[]): boolean {
-  let paragraph = 0;
-  let wider = 0;
-  lines.forEach((line, i) => {
-    const next = lines.slice(i + 1).find((l) => sameLeft(line, l) && dropTo(line, l) !== null);
-    const drop = next ? dropTo(line, next)! : 0;
-    if (drop > PARAGRAPH_DROP) wider++;
-    else if (drop > LINE_DROP) paragraph++;
+/** This many paragraph-sized gaps in a row, one below the other, are a list and not one card's paragraphs. */
+const LIST_GAPS = 3;
+
+/** Whether a page is a list or a tight grid, with only a paragraph-sized gap between its cards. */
+function isList(lines: readonly Line[]): boolean {
+  const next = lines.map((line, i) => lines.findIndex((l, j) => j > i && sameLeft(line, l) && dropTo(line, l) !== null));
+  return lines.some((_, first) => {
+    let gaps = 0;
+    for (let at = first; next[at]! >= 0; at = next[at]!) {
+      const drop = dropTo(lines[at]!, lines[next[at]!]!)!;
+      if (drop > PARAGRAPH_DROP) return false;
+      if (drop > LINE_DROP && ++gaps >= LIST_GAPS) return true;
+    }
+    return false;
   });
-  return paragraph <= wider;
 }
 
 /**
  * Lines stacked closely, overlapping sideways and alike in size are one block of text. So are the
- * paragraphs of one card, unless the lower one is an `extra`: a footer or a pick mark.
+ * paragraphs of one card if the page has any (`paragraphs`), unless the lower one is an `extra`: a
+ * footer or a pick mark.
  */
-function toBlocks(lines: readonly Line[], extra: (line: Line) => boolean): Block[] {
-  const paragraphs = cardsHaveParagraphs(lines.filter((l) => !extra(l)));
+function toBlocks(lines: readonly Line[], extra: (line: Line) => boolean, paragraphs: boolean): Block[] {
   const blocks: Block[] = [];
   for (const line of lines) {
     const home = blocks.find((b) => {
@@ -132,7 +133,11 @@ export function cardsFromPages(pages: readonly (readonly PdfText[])[]): PdfPageC
   for (const l of lines.flat()) lineCount.set(l.text.trim(), (lineCount.get(l.text.trim()) ?? 0) + 1);
   // A line of only underscores may well repeat, and is part of its card.
   const extra = ({ text }: Line) => INSTRUCTION.test(text.trim()) || (HAS_WORDS.test(text) && lineCount.get(text.trim())! >= REPEATED);
-  const found = lines.map((page) => toBlocks(page, extra).map((b) => ({ text: blockText(b), size: b.size })));
+  // A list's short last page doesn't look like one by itself, so it goes by the rest of the file. A sheet of
+  // cards with a page or two of rules isn't a list, though the rules' paragraphs look like one.
+  const lists = lines.map((page) => isList(page.filter((l) => !extra(l))));
+  const mostlyLists = lists.filter(Boolean).length * 2 >= lines.filter((page) => page.length > 0).length;
+  const found = lines.map((page, i) => toBlocks(page, extra, !lists[i] && !mostlyLists).map((b) => ({ text: blockText(b), size: b.size })));
   const all = found.flat();
   const count = new Map<string, number>();
   for (const b of all) count.set(b.text, (count.get(b.text) ?? 0) + 1);
