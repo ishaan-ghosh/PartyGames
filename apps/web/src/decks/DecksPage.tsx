@@ -3,6 +3,7 @@ import { Banner, Button } from "@party/ui";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { storage } from "../lib/storage";
 import { createDeck, deleteDeck, downloadDeck, listDecks, replaceDeck } from "./api";
+import { BatchImport } from "./BatchImport";
 import { DeckEditor } from "./DeckEditor";
 import { saveText } from "./download";
 import { countText, previewOf } from "./preview";
@@ -36,6 +37,7 @@ export function DecksPage() {
   const [keyInput, setKeyInput] = useState("");
   const [list, setList] = useState<ListState>({ status: "loading" });
   const [editor, setEditor] = useState<EditorTarget | null>(null);
+  const [batch, setBatch] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   // Notices sit above the list; after a tap on a row far down a phone screen, scroll the new one into view.
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -73,6 +75,7 @@ export function DecksPage() {
     storage.clearDecksKey();
     setKey(null);
     setEditor(null);
+    setBatch(false);
     setConfirmId(null);
     setNotice(null);
   }
@@ -158,10 +161,31 @@ export function DecksPage() {
       <section className="decks-list">
         <div className="decks-list-head">
           <h2>Library</h2>
-          {key && !editor && (
-            <Button data-testid="deck-add" onClick={() => { setEditor({ kind: "add" }); setConfirmId(null); }}>Add a deck</Button>
+          {key && !editor && !batch && (
+            <div className="deck-actions">
+              <Button data-testid="deck-add" onClick={() => { setEditor({ kind: "add" }); setConfirmId(null); }}>Add a deck</Button>
+              {/* Needs the loaded list: it checks the library for repeats first. */}
+              <Button variant="secondary" data-testid="deck-add-many" disabled={list.status !== "ready"} onClick={() => { setBatch(true); setConfirmId(null); setNotice(null); }}>
+                Add several PDFs
+              </Button>
+            </div>
           )}
         </div>
+
+        {batch && key && list.status === "ready" && (
+          <BatchImport
+            library={list.decks}
+            editKey={key}
+            onCancel={() => setBatch(false)}
+            onDone={(saved, failed) => {
+              if (failed === 0) setBatch(false);
+              setNotice(failed === 0
+                ? { tone: "good", text: `Saved ${countText(saved, "deck")}.` }
+                : { tone: "bad", text: `Saved ${countText(saved, "deck")}; ${countText(failed, "deck")} failed. See below.` });
+              void load();
+            }}
+          />
+        )}
 
         {editor && key && (
           <DeckEditor
@@ -207,7 +231,7 @@ export function DecksPage() {
                 ) : key ? (
                   <div className="deck-actions">
                     <Button variant="secondary" data-testid="deck-download" disabled={busyId === d.id} onClick={() => download(d)}>Download</Button>
-                    <Button variant="secondary" data-testid="deck-replace" disabled={busyId === d.id} onClick={() => { setEditor({ kind: "replace", deck: d }); setConfirmId(null); }}>Replace</Button>
+                    <Button variant="secondary" data-testid="deck-replace" disabled={busyId === d.id} onClick={() => { setBatch(false); setEditor({ kind: "replace", deck: d }); setConfirmId(null); }}>Replace</Button>
                     <Button variant="ghost" data-testid="deck-delete" disabled={busyId === d.id} onClick={() => setConfirmId(d.id)}>Delete</Button>
                   </div>
                 ) : null}

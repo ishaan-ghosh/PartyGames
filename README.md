@@ -59,6 +59,7 @@ Answer 2.
 - A run of 3 or more underscores is a blank; a prompt has 0–3 blanks.
 - Cards are 1–200 characters, at most 2,000 per deck. Blank lines and lines starting with `#` are ignored, and duplicates are merged.
 - **PDFs** are read in your browser and never uploaded. The page guesses which pages are prompts (the ones with blanks); correct the page list and tap **Sort again** if it's wrong. Scanned pictures of cards have no text to read.
+- **Add several PDFs** reads many at once, one deck each, and leaves out cards the library already has.
 - Only add cards you have the right to use. Anyone who can open the site can play with them.
 - The library holds at most 100 decks, 30,000 cards and 6 MB of card text.
 

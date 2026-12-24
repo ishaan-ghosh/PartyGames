@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createDeck, deleteDeck, placeholderDeckText, uniqueName } from "./deck-helpers";
 import { TEST_DECKS_KEY } from "./test-key";
@@ -94,18 +94,23 @@ test("the /decks page adds, replaces, downloads and deletes a deck", async ({ pa
   }
 });
 
-test("a PDF of printable cards becomes an editable deck, sorted into prompts and answers", async ({ page, browser, request }) => {
-  // A real PDF, printed by the browser: page 1 has white-on-black prompts, page 2 has answers.
+/** A real PDF, printed by the browser: page 1 has white-on-black prompts, page 2 has answers. */
+async function printCards(browser: Browser, prompts: string[], answers: string[]): Promise<Buffer> {
   const sheet = (cards: string[], dark: boolean) =>
     `<section style="${dark ? "background:#000;color:#fff" : ""}">${cards.map((c) => `<div><p>${c}</p><small>Placeholder Footer</small></div>`).join("")}</section>`;
-  const prompts = Array.from({ length: 6 }, (_, i) => `Prompt number ${i + 1} is long enough to wrap and ends with __________.`);
-  const answers = Array.from({ length: 12 }, (_, i) => `Answer number ${i + 1} is also long enough to wrap.`);
   const printer = await browser.newPage();
   await printer.setContent(`<style>*{margin:0;box-sizing:border-box}section{display:grid;grid-template-columns:repeat(4,1fr);break-after:page;-webkit-print-color-adjust:exact}
     div{height:180px;padding:14px;border:1px solid #888;font:700 15px Helvetica,Arial;display:flex;flex-direction:column;justify-content:space-between}small{font-size:7px}</style>
     ${sheet(prompts, true)}${sheet(answers, false)}`);
   const pdf = await printer.pdf({ format: "Letter", printBackground: true });
   await printer.close();
+  return pdf;
+}
+
+test("a PDF of printable cards becomes an editable deck, sorted into prompts and answers", async ({ page, browser, request }) => {
+  const prompts = Array.from({ length: 6 }, (_, i) => `Prompt number ${i + 1} is long enough to wrap and ends with __________.`);
+  const answers = Array.from({ length: 12 }, (_, i) => `Answer number ${i + 1} is also long enough to wrap.`);
+  const pdf = await printCards(browser, prompts, answers);
 
   const name = uniqueName("E2E PDF");
   await page.goto("/decks");
@@ -130,4 +135,32 @@ test("a PDF of printable cards becomes an editable deck, sorted into prompts and
   const row = page.locator(`[data-testid="deck-row"][data-deck-name="${name}"]`);
   await expect(row.getByTestId("deck-credit")).toHaveText("Cards: Placeholder Author, CC BY 4.0");
   await deleteDeck(request, (await row.getAttribute("data-deck-id"))!);
+});
+
+test("several PDFs become decks at once, without repeats", async ({ page, browser, request }) => {
+  // The run's own word in every card, so other tests' decks never count as repeats.
+  const run = uniqueName("Batch").replace(/[^A-Za-z0-9]/g, "");
+  const cards = (kind: string, from: number, to: number, end: string) =>
+    Array.from({ length: to - from + 1 }, (_, i) => `${kind} ${from + i} of ${run} is long enough to wrap${end}`);
+  const first = await printCards(browser, cards("Prompt", 1, 4, " ______."), cards("Answer", 1, 8, "."));
+  const second = await printCards(browser, cards("Prompt", 3, 5, " ______."), cards("Answer", 7, 10, "."));
+  const file = (name: string, buffer: Buffer) => ({ name, mimeType: "application/pdf", buffer });
+
+  await page.goto("/decks");
+  await page.getByTestId("decks-key-input").fill(TEST_DECKS_KEY);
+  await page.getByTestId("decks-key-save").click();
+  await page.getByTestId("deck-add-many").click();
+  await page.getByTestId("batch-files").setInputFiles([file(`${run}_one.pdf`, first), file(`${run}_two.pdf`, second), file(`${run}_again.pdf`, first)]);
+  await expect(page.getByTestId("batch-counts")).toHaveText([
+    "4 new prompts · 8 new answers",
+    "1 new prompt · 2 new answers · 4 repeats left out",
+    "Nothing new, so it will be skipped · 12 repeats left out",
+  ]);
+  await page.getByTestId("batch-credit").fill("Placeholder Author");
+  await page.getByTestId("batch-save").click();
+  await expect(page.getByTestId("decks-notice")).toHaveText("Saved 2 decks.");
+  const rows = page.locator(`[data-testid="deck-row"][data-deck-name^="${run}"]`);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.getByTestId("deck-credit")).toHaveText(["Cards: Placeholder Author", "Cards: Placeholder Author"]);
+  for (const id of await rows.evaluateAll((els) => els.map((el) => el.getAttribute("data-deck-id")!))) await deleteDeck(request, id);
 });
