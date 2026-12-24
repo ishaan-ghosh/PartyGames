@@ -1,0 +1,106 @@
+/*
+ * Puff Up, phone. The root covers exactly the part of the page the keyboard leaves free (--pu-top and
+ * --pu-height, from useVisibleBox), so the page never scrolls. The category and the input come first:
+ * that keeps them above the keyboard, and in one place from turn to turn.
+ */
+.pu-ph {
+  position: fixed; left: 0; right: 0; top: var(--pu-top, 0); height: var(--pu-height, 100dvh); overflow: hidden;
+  display: flex; flex-direction: column; gap: var(--space-3);
+  padding: max(var(--space-3), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right), calc((100vw - 560px) / 2)) calc(var(--stage-chrome-bottom, 0px) + var(--space-1)) max(var(--space-4), env(safe-area-inset-left), calc((100vw - 560px) / 2));
+  background: linear-gradient(#1b1930, #12111d);
+  transition: background-color 0.15s;
+  touch-action: manipulation;
+}
+.pu-ph[data-keyboard="true"] { padding-bottom: var(--space-2); }
+.pu-ph[data-turn="mine"] { background: var(--pu-accent); color: var(--pu-ink); }
+.pu-ph[data-spiked="true"] { background: #b3202c; }
+
+.pu-ph-top { flex: none; display: flex; justify-content: space-between; align-items: center; min-height: 32px; font: 600 1.05rem var(--font-display); }
+.pu-ph[data-turn="other"] .pu-ph-top > :first-child { color: var(--text-dim); }
+.pu-ph-score { font-size: 1.25rem; font-weight: 700; }
+.pu-ph-title { font-size: clamp(2rem, 10vw, 2.8rem); text-align: center; }
+
+.pu-ph-puffer { position: relative; flex: 1 1 0; min-height: 96px; max-height: 300px; align-self: center; aspect-ratio: 1; }
+
+.pu-ph-head, .pu-ph-pop { flex: none; display: grid; gap: var(--space-2); text-align: center; }
+.pu-ph-cat { font-size: clamp(1.5rem, 7.2vw, 2.1rem); line-height: 1.12; text-wrap: balance; overflow-wrap: anywhere; }
+.pu-ph[data-turn="other"] .pu-ph-cat { color: var(--pu-accent); }
+/* Always two lines, however long the name: the input under it must not move from turn to turn. */
+.pu-ph-who { display: grid; font: 600 1.1rem/1.4 var(--font-display); }
+.pu-ph-holder { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.3rem; line-height: 1.75; }
+.pu-ph-holder .pu-avatar { font-size: 0.9em; vertical-align: middle; }
+.pu-ph-sub { min-height: 1.4em; }
+.pu-ph[data-turn="other"] .pu-ph-sub { color: var(--text-dim); }
+.pu-ph[data-turn="mine"] .pu-ph-who { animation: chip-in 0.3s var(--ease-spring); }
+.pu-ph-gain { font: 700 1.3rem var(--font-display); }
+.pu-ph-watch { flex: none; padding: var(--space-3); border-radius: var(--radius); background: var(--bg-raised-2); text-align: center; font: 600 1rem var(--font-display); }
+
+/* ---- The answer ---- */
+.pu-ph-answer { flex: none; display: grid; gap: var(--space-1); }
+.pu-ph-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+.pu-ph-form input { min-height: 56px; font: 600 1.25rem var(--font-display); }
+.pu-ph[data-turn="mine"] .pu-ph-form input { background: #fffaf0; color: var(--pu-ink); border-color: var(--pu-ink); box-shadow: 0 0 0 4px rgba(36, 23, 0, 0.2); }
+.pu-ph[data-turn="mine"] .pu-ph-form input::placeholder { color: #7a6338; }
+.pu-ph-form .btn { background: var(--pu-ink); color: var(--pu-accent); box-shadow: none; }
+.pu-ph-form .btn[aria-disabled="true"] { background: var(--bg-raised-2); color: var(--text-dim); cursor: default; }
+/* During Ready, and on your turn, no keyboard yet means the input is the one thing to tap: point at it. */
+.pu-ph[data-phase="ready"] .pu-ph-form[data-tap="true"] input { border-color: var(--pu-accent); animation: pu-nudge 1s ease-in-out infinite; --nudge: rgba(245, 184, 61, 0.35); }
+.pu-ph[data-turn="mine"] .pu-ph-form[data-tap="true"] input { animation: pu-nudge 0.7s ease-in-out infinite; --nudge: rgba(36, 23, 0, 0.45); }
+@keyframes pu-nudge { 50% { box-shadow: 0 0 0 7px var(--nudge); } }
+.pu-ph-note { min-height: 1.4em; text-align: center; font: 600 1rem/1.4 var(--font-display); color: #ff9fb2; overflow-wrap: anywhere; }
+.pu-ph[data-turn="mine"] .pu-ph-note { color: #7c0f22; }
+.pu-ph[data-spiked="true"] .pu-ph-note { color: #fff; }
+
+/* ---- Votes ---- */
+.pu-ph-votes { flex: none; display: grid; gap: var(--space-2); }
+.pu-ph-votes-none { place-items: center; min-height: 48px; color: var(--text-dim); font: 600 1rem var(--font-display); text-align: center; }
+.pu-ph[data-turn="mine"] .pu-ph-votes-none { color: #5c430d; }
+.pu-vote { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2); }
+.pu-vote-what { min-width: 0; font: 600 1.05rem/1.2 var(--font-display); overflow-wrap: anywhere; }
+.pu-vote-what .pu-avatar { font-size: 0.85em; vertical-align: middle; }
+.pu-vote-what .pu-tag { margin-left: 0.4em; }
+.pu-vote-btn { min-height: 48px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius); color: #fff; font: 700 1rem var(--font-display); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 0.12s; }
+.pu-vote-btn small { opacity: 0.85; font-size: 0.75em; font-weight: 600; }
+.pu-vote-btn:active { transform: scale(0.95); }
+.pu-vote-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pu-vote-nope { background: #c22a49; }
+.pu-vote-nice { background: #0f7a51; }
+.pu-vote-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 4px #fff; }
+.pu-vote-big { grid-template-columns: 1fr 1fr; padding: var(--space-3); border-radius: var(--radius-lg); background: rgba(0, 0, 0, 0.28); animation: chip-in 0.25s var(--ease-spring); }
+.pu-ph[data-turn="mine"] .pu-vote-big { background: rgba(36, 23, 0, 0.16); }
+.pu-vote-big .pu-vote-what { grid-column: 1 / -1; text-align: center; font-size: 1.35rem; }
+.pu-vote-big .pu-vote-btn { min-height: 64px; font-size: 1.4rem; }
+
+.pu-ph[data-turn="mine"] .pu-vote-what .pu-tag-deep { background: var(--pu-ink); color: var(--pu-accent); }
+/* ---- Said so far: whatever room is left ---- */
+.pu-ph-said { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-wrap: wrap; align-content: start; justify-content: center; gap: 6px; font-size: 0.95rem; }
+.pu-ph[data-turn="mine"] .pu-said { background: rgba(36, 23, 0, 0.82); color: #fff; }
+.pu-ph[data-turn="mine"] .pu-said[data-struck="true"] { color: #ff9fb2; }
+
+.pu-ph-final { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--space-4); }
+.pu-ph-final .pu-podium { align-content: start; overflow-y: auto; font-size: 1.1rem; }
+
+/* ---- Small: phones like the iPhone SE ---- */
+.pu-ph[data-size="small"] { gap: var(--space-2); }
+.pu-ph[data-size="small"] .pu-ph-cat { font-size: 1.45rem; }
+.pu-ph[data-size="small"] .pu-ph-puffer { min-height: 84px; }
+.pu-ph[data-size="small"] .pu-ph-puffer ~ .pu-ph-votes .pu-vote:not(.pu-vote-big) { display: none; }
+
+/* ---- Tight: the keyboard is up. Only what a turn needs. ---- */
+.pu-ph[data-size="tight"] { gap: var(--space-2); padding-top: max(var(--space-2), env(safe-area-inset-top)); }
+.pu-ph[data-size="tight"] :is(.pu-ph-top, .pu-vote:not(.pu-vote-big)) { display: none; }
+.pu-ph[data-size="tight"] .pu-ph-cat { font-size: 1.25rem; }
+.pu-ph[data-size="tight"] .pu-ph-title { font-size: 1.6rem; }
+.pu-ph[data-size="tight"] :is(.pu-ph-head, .pu-ph-pop) { gap: 2px; }
+/* One line here: whatever doesn't fit after the name wraps out of sight. */
+.pu-ph[data-size="tight"] .pu-ph-who { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-2); height: 1.9rem; overflow: hidden; font-size: 0.95rem; line-height: 1.9rem; }
+.pu-ph[data-size="tight"] .pu-ph-holder { font-size: 1.05rem; line-height: inherit; }
+.pu-ph[data-size="tight"] .pu-ph-form input, .pu-ph[data-size="tight"] .pu-ph-form .btn { min-height: 48px; }
+.pu-ph[data-size="tight"] .pu-ph-note { font-size: 0.9rem; }
+/* One row: the answer, then its buttons. */
+.pu-ph[data-size="tight"] .pu-vote-big { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; padding: 6px; }
+.pu-ph[data-size="tight"] .pu-vote-big .pu-vote-what { grid-column: auto; text-align: left; font-size: 1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pu-ph[data-size="tight"] .pu-vote-big .pu-vote-btn { min-height: 48px; font-size: 1.1rem; }
+/* The puffer moves into the corner beside the category. */
+.pu-ph[data-size="tight"] .pu-ph-puffer { position: absolute; left: var(--space-3); top: var(--space-1); width: 68px; height: 68px; min-height: 0; }
+.pu-ph[data-size="tight"] .pu-ph-puffer ~ :is(.pu-ph-head, .pu-ph-pop) { padding-left: 76px; min-height: 62px; align-content: center; }
