@@ -16,6 +16,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
+      # The tests keep Chromium's sandbox on (playwright.config.ts). It needs unprivileged user namespaces,
+      # which Ubuntu's AppArmor blocks. This machine is thrown away after the run.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()
