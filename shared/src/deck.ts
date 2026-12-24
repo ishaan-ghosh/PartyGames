@@ -1,3 +1,5 @@
+import { cardKey, cleanText, codePoints } from "./text";
+
 /** Deck files and the deck library (Fill Me In spec §3). Task 1 adds the parser and formatter here. */
 
 export type Spice = "mild" | "spicy" | "wild";
@@ -85,4 +87,128 @@ export interface DeckApiError {
   deckErrors?: string[];
   lineErrors?: LineError[];
   lineErrorCount?: number;
+}
+
+const HEADER_LINE = /^([A-Za-z]+)\s*:\s*(.*)$/;
+const SECTION_LINE = /^\[\s*([^\]]*?)\s*\]$/;
+
+type SectionName = "prompts" | "answers";
+
+function isSectionName(s: string): s is SectionName {
+  return s === "prompts" || s === "answers";
+}
+
+/**
+ * Reads a deck file. It never throws and never cuts cards: line errors skip one line each, deck
+ * errors say why the deck can't be saved. Each line is cleaned before it is classified, so a card
+ * can never start with `#` or look like a `[section]` line (the formatter relies on that).
+ */
+export function parseDeck(text: string): DeckParse {
+  if (utf8Bytes(text) > DECK_LIMITS.fileBytes) {
+    return { name: null, spice: null, prompts: [], answers: [], deckErrors: ["The file is over 512 KB."], lineErrors: [], lineErrorCount: 0 };
+  }
+
+  const lineErrors: LineError[] = [];
+  let lineErrorCount = 0;
+  const fail = (line: number, reason: string) => {
+    lineErrorCount++;
+    if (lineErrors.length < DECK_LIMITS.lineErrorsListed) lineErrors.push({ line, reason });
+  };
+
+  let name: string | null = null;
+  let spice: Spice | null = null;
+  let nameGiven = false;
+  let spiceGiven = false;
+  /** null: still in the header. "unknown": under a section we don't know. */
+  let section: SectionName | "unknown" | null = null;
+  const seenSections = new Set<SectionName>();
+  const cards: Record<SectionName, string[]> = { prompts: [], answers: [] };
+  const keys: Record<SectionName, Set<string>> = { prompts: new Set(), answers: new Set() };
+
+  const rows = (text.startsWith("﻿") ? text.slice(1) : text).split(/\r?\n/);
+  rows.forEach((row, i) => {
+    const line = i + 1;
+    if (row.trim() === "") return;
+    const t = cleanText(row);
+    if (t.startsWith("#")) return;
+
+    const sec = SECTION_LINE.exec(t);
+    if (sec) {
+      const word = sec[1]!;
+      const lower = word.toLowerCase();
+      if (isSectionName(lower)) {
+        if (seenSections.has(lower)) fail(line, `section [${lower}] appears twice`);
+        seenSections.add(lower);
+        section = lower;
+      } else {
+        fail(line, `unknown section [${word}]`);
+        section = "unknown";
+      }
+      return;
+    }
+
+    if (section === null) {
+      const m = HEADER_LINE.exec(t);
+      if (!m) return fail(line, "not a header line");
+      const key = m[1]!.toLowerCase();
+      const value = m[2]!;
+      if (key === "name") {
+        if (nameGiven) return fail(line, "name is given twice");
+        nameGiven = true;
+        const cleaned = cleanText(value);
+        if (cleaned === "") return fail(line, "name is empty");
+        if (codePoints(cleaned) > DECK_LIMITS.nameMax) return fail(line, `name is over ${DECK_LIMITS.nameMax} characters`);
+        name = cleaned;
+      } else if (key === "spice") {
+        if (spiceGiven) return fail(line, "spice is given twice");
+        spiceGiven = true;
+        const v = value.trim().toLowerCase();
+        const found = SPICES.find((s) => s === v);
+        if (!found) return fail(line, "spice must be mild, spicy or wild");
+        spice = found;
+      } else {
+        fail(line, `unknown header "${key}"`);
+      }
+      return;
+    }
+
+    if (section === "unknown") return fail(line, "not in [prompts] or [answers]");
+    if (t === "") return fail(line, "card has no visible text");
+    if (codePoints(t) > DECK_LIMITS.cardMax) return fail(line, `card is over ${DECK_LIMITS.cardMax} characters`);
+    if (section === "prompts") {
+      const blanks = countBlanks(t);
+      if (blanks > DECK_LIMITS.blanksMax) return fail(line, `prompt has ${blanks} blanks, max ${DECK_LIMITS.blanksMax}`);
+    }
+    const key = cardKey(t);
+    if (keys[section].has(key)) return;
+    keys[section].add(key);
+    cards[section].push(t);
+  });
+
+  const deckErrors: string[] = [];
+  if (name === null) deckErrors.push('Add a "name:" line before the first section.');
+  if (spice === null) deckErrors.push('Add a "spice:" line (mild, spicy or wild) before the first section.');
+  const total = cards.prompts.length + cards.answers.length;
+  if (total === 0) deckErrors.push("The deck has no cards.");
+  else if (total > DECK_LIMITS.cardsMax) {
+    deckErrors.push(`The deck has ${total.toLocaleString("en-US")} cards; the most is ${DECK_LIMITS.cardsMax.toLocaleString("en-US")}.`);
+  }
+
+  return { name, spice, prompts: cards.prompts, answers: cards.answers, deckErrors, lineErrors, lineErrorCount };
+}
+
+/** The saveable deck, or null when the parse has deck errors. */
+export function validDeck(p: DeckParse): Deck | null {
+  if (p.deckErrors.length > 0 || p.name === null || p.spice === null) return null;
+  return { name: p.name, spice: p.spice, prompts: [...p.prompts], answers: [...p.answers] };
+}
+
+/** Deck to file text, for download. Both sections are always written. */
+export function formatDeck(deck: Deck): string {
+  const section = (cards: readonly string[]) => cards.map((c) => `${c}\n`).join("");
+  return `name: ${deck.name}\nspice: ${deck.spice}\n\n[prompts]\n${section(deck.prompts)}\n[answers]\n${section(deck.answers)}`;
+}
+
+export function lineErrorText(e: LineError): string {
+  return `line ${e.line}: ${e.reason}`;
 }
