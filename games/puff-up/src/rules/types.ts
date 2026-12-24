@@ -65,8 +65,9 @@ export interface Fuse {
 
 export interface PuffState {
   /**
-   * Rng state for every draw: categories, orders and fuses. Never sent. Everyone sees the orders and the
-   * categories, but the room's 128-bit seed can't be worked back from them, so they say nothing about a fuse.
+   * Rng state for every draw: categories, orders and fuses. Never sent. Trying every 128-bit seed is out of
+   * reach. The generator isn't a cryptographic one, but the little that players see of its draws gives no
+   * known way back to its state.
    */
   seed: Seed;
   settings: PuffSettings;

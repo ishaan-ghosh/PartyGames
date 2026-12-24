@@ -20,6 +20,8 @@ export const PODIUM_MS = 10_000;
 export const VOTE_MS = 5_000;
 /** The puffer moves on from a player who has been offline this long. */
 export const AWAY_MS = 3_000;
+/** The same after the room itself restarted: every phone is away then, and they come back a few seconds apart. */
+export const RESTART_AWAY_MS = 10_000;
 /** Seated players that must be connected for a round to start. */
 export const MIN_CONNECTED = 2;
 

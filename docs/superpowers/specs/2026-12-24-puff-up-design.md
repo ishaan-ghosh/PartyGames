@@ -69,7 +69,7 @@ After the last pop, a 10 s podium. Highest score wins; equal scores share a plac
 
 - If the player it faces goes offline, the puffer moves on after 3 s. Nobody is spiked while offline: a pop in that window hits nobody.
 - Kicked players leave the order. Late joiners watch.
-- If the room itself restarts, answers whose votes were still open stand, and a pop that came due meanwhile hits nobody.
+- If the room itself restarts, the player it faces has 10 s to come back, answers whose votes were still open stand, and a pop that came due meanwhile hits nobody.
 - Fewer than 2 seated players connected at the start of a round: the game pauses until 2 are back.
 - Host Skip: during Ready or Puffing, throws the category out without a pop (it doesn't count toward the total); during Pop or the podium, moves on.
 - `onAction` catches up on due timers first, so an answer sent after the pop can't count.

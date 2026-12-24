@@ -46,6 +46,19 @@ async function vote(p: Page, answer: string, button: "vote-nope" | "vote-nice", 
   }).toPass({ intervals: [100], timeout: 4_000 });
 }
 
+/**
+ * Vote buttons whose middle can't be tapped as the page stands. Not a trial click: that would first scroll
+ * the button into view, inside a page that players can't scroll.
+ */
+const covered = (p: Page) =>
+  p.getByTestId("vote-row").getByRole("button").evaluateAll((buttons) =>
+    buttons.flatMap((b) => {
+      const r = b.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return top && b.contains(top) ? [] : [`${b.textContent} under ${top?.textContent || "nothing"} at ${Math.round(r.bottom)}`];
+    }),
+  );
+
 /** As long as a category can be. */
 const CATEGORY = "Name something in our kitchen that nobody has used since May";
 
@@ -151,6 +164,8 @@ test("phones only: two small phones play the host's own category, and one nope i
 
   // The only category left is the host's own, once every pack is off.
   await choosePuffUp(host);
+  await host.getByTestId("custom-categories").fill(`${CATEGORY}, or longer`);
+  await expect(host.getByTestId("custom-too-long")).toHaveText("One line is over 60 characters and won't be used.");
   // Straight from typing to another setting: that one tap must keep both.
   await host.getByTestId("custom-categories").fill(CATEGORY);
   await host.getByTestId("fuse-chill").click();
@@ -187,11 +202,13 @@ test("phones only: two small phones play the host's own category, and one nope i
   await sayWithoutTapping(a, "W".repeat(40));
   await sayWithoutTapping(b, "Tea towel");
   await sayWithoutTapping(a, "Another answer that is forty letters lon");
-  await expect(b.getByTestId("vote-row")).toHaveCount(2);
+  // Only the host has buttons along the bottom, so the host is the one to check.
+  if (b !== host) await sayWithoutTapping(b, "Another answer of forty letters, or near");
+  await expect(host.getByTestId("vote-row")).toHaveCount(2);
   for (const size of [{ width: 375, height: 553 }, { width: 375, height: 340 }]) {
-    await b.setViewportSize(size);
-    await expect(phoneRoot(b)).toHaveAttribute("data-size", size.height < 480 ? "tight" : "small");
-    for (const button of await b.getByTestId("vote-row").getByRole("button").all()) await button.click({ trial: true, timeout: 1_000 });
+    await host.setViewportSize(size);
+    await expect(phoneRoot(host)).toHaveAttribute("data-size", size.height < 480 ? "tight" : "small");
+    expect(await covered(host), `covered at ${size.height}`).toEqual([]);
   }
 
   // Host Skip throws the round out without a pop.

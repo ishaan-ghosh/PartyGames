@@ -1,3 +1,4 @@
+import { AWAY_MS, RESTART_AWAY_MS } from "./constants";
 import { beginRound, onTimer } from "./round";
 import { nextConnected, turnTo } from "./turns";
 import type { PuffState } from "./types";
@@ -14,7 +15,8 @@ export function onPresence(s: PuffState, playerId: string, connected: boolean, n
     // No timers and no recount until everyone is marked gone: halfway through, a lone nope would be a
     // majority, and an overdue pop would spike someone who isn't there. The open votes are lost.
     s.connected[playerId] = false;
-    s.offlineSince[playerId] ??= now;
+    // As if they drop a little later, so that the away rule gives them RESTART_AWAY_MS from now.
+    s.offlineSince[playerId] ??= now + RESTART_AWAY_MS - AWAY_MS;
     for (const a of s.answers) a.open = false;
     return s;
   }

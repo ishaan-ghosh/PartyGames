@@ -14,6 +14,8 @@ import "./phone.css";
 const VOTE_GUARD_MS = 400;
 /** How much a visible height has room for. "tight" (the keyboard is up, or it is sideways) is only what a turn needs. */
 const sizeOf = (height: number) => (height < 480 ? "tight" : height < 720 ? "small" : "tall");
+/** Below this, votes are one row each. The puffer takes the room a phone has to spare when there is no TV. */
+const ROWS_BELOW = { phones: 720, screen: 600 } as const;
 
 const buzz = (pattern: number | number[]) => {
   try {
@@ -68,6 +70,7 @@ export function PuffPhone(p: GameClientProps<PuffView>) {
       data-turn={mine ? "mine" : "other"}
       data-spiked={spiked}
       data-size={sizeOf(box.height)}
+      data-votes={box.height < ROWS_BELOW[p.mode] ? "rows" : "panel"}
       data-keyboard={box.keyboard}
       // Taps on buttons and empty space must not take the focus from the input: that closes the keyboard.
       onMouseDown={(e) => { if (!(e.target as Element).closest("input")) e.preventDefault(); }}

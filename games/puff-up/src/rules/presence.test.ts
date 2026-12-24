@@ -214,6 +214,19 @@ describe("a restart that drops everyone", () => {
     expect(s.scores.p1).toBe(1);
   });
 
+  it("keeps the puffer with its holder for 10 s, because phones take turns coming back", () => {
+    const s = puffing();
+    dropAll(s, T1 + 1_000);
+    onPresence(s, "p2", true, T1 + 2_000);
+    onPresence(s, "p1", true, T1 + 10_500);
+    expect(s.holderId).toBe("p1");
+    const gone = puffing();
+    dropAll(gone, T1 + 1_000);
+    onPresence(gone, "p2", true, T1 + 2_000);
+    onTimer(gone, T1 + 11_000);
+    expect(gone.holderId).toBe("p2");
+  });
+
   it("spikes nobody for a pop that came due while the room was down", () => {
     const s = puffing({ left: 10_000 });
     s.scores.p1 = 5;

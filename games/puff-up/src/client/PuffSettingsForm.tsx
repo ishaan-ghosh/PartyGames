@@ -1,4 +1,5 @@
 import type { SettingsFormProps } from "@party/ui";
+import { codePoints } from "@party/shared";
 import { useEffect, useRef, useState } from "react";
 import type { Pack, Pops, PublicPuffSettings, PuffSettings, Speed } from "../rules";
 import { CUSTOM_MAX, MAX_CUSTOM, PACKS, POPS, SPEEDS } from "../rules/constants";
@@ -76,6 +77,13 @@ function Choice<T extends string | number>({ label, options, value, name, disabl
 
 const HINT = `one per line, up to ${MAX_CUSTOM}, ${CUSTOM_MAX} characters each`;
 
+/** The room leaves these lines out, so say so while they can still be shortened. */
+function TooLong({ text }: { text: string }) {
+  const n = splitLines(text).filter((x) => codePoints(x) > CUSTOM_MAX).length;
+  if (n === 0) return null;
+  return <span className="error" role="status" data-testid="custom-too-long">{n === 1 ? "One line is" : `${n} lines are`} over {CUSTOM_MAX} characters and won't be used.</span>;
+}
+
 /** A phone host's own list. It follows the room unless it's being edited, and is sent when the field is left. */
 function CustomField({ lines, disabled, onCommit }: { lines: string[]; disabled: boolean; onCommit: (lines: string[]) => void }) {
   // What is being typed; null while it just shows the room's list.
@@ -108,6 +116,7 @@ function CustomField({ lines, disabled, onCommit }: { lines: string[]; disabled:
           if (draft !== null) onCommit(splitLines(draft));
         }}
       />
+      <TooLong text={draft ?? incoming} />
     </label>
   );
 }
@@ -133,9 +142,11 @@ function HiddenCustomField({ count, disabled, onAdd, onClear }: {
           onBlur={() => {
             const lines = splitLines(text);
             if (lines.length > 0) onAdd(lines);
-            setText("");
+            // What the room won't take stays, to be shortened.
+            setText(lines.filter((x) => codePoints(x) > CUSTOM_MAX).join("\n"));
           }}
         />
+        <TooLong text={text} />
       </label>
       {count > 0 && <button type="button" className="pu-clear" disabled={disabled} onClick={onClear}>Clear your categories</button>}
     </div>
