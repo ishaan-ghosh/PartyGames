@@ -7,8 +7,9 @@ import { deckRoute, isAllowedPartyPath } from "./routes";
 export { Room } from "./room";
 export { DeckLibrary } from "./deck-library";
 
-/** Longest connection id (`_pk`) a client may ask for. */
+/** Longest connection id (`_pk`) a client may ask for, and longest room URL. Ours are about 40 and 150. */
 const MAX_PK = 64;
+const MAX_ROOM_URL = 1_000;
 
 async function createRoom(env: Env): Promise<Response> {
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -34,8 +35,8 @@ export default {
     if (url.pathname === "/api/rooms" && req.method === "POST") return createRoom(env);
     if (url.pathname === "/api/decks" || url.pathname.startsWith("/api/decks/")) return deckApi(req, env, url.pathname);
     if (!isAllowedPartyPath(url.pathname)) return new Response("Not found", { status: 404 });
-    // partyserver answers these two with a stack trace. Our client sends neither: its _pk is a UUID.
-    if ((url.searchParams.get("_pk") ?? "").length > MAX_PK) return new Response("Bad request", { status: 400 });
+    // partyserver answers these with a stack trace. Our client sends none of them.
+    if (req.url.length > MAX_ROOM_URL || (url.searchParams.get("_pk") ?? "").length > MAX_PK) return new Response("Bad request", { status: 400 });
     if (req.headers.has("x-partykit-props")) return new Response("Bad request", { status: 400 });
     return (await routePartykitRequest(req, env)) ?? new Response("Not found", { status: 404 });
   },

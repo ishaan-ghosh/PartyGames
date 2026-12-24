@@ -203,7 +203,8 @@ describe("deck library API", () => {
   it("refuses the requests partyserver would answer with a stack trace", async () => {
     const long = await SELF.fetch(`https://party.test/parties/room/BCDF?_pk=${"x".repeat(300)}`, { headers: { Upgrade: "websocket" } });
     const props = await SELF.fetch("https://party.test/parties/room/BCDF", { headers: { "x-partykit-props": "{bad" } });
-    for (const res of [long, props]) {
+    const url = await SELF.fetch(`https://party.test/parties/room/BCDF?x=${"x".repeat(2_000)}`, { headers: { Upgrade: "websocket" } });
+    for (const res of [long, props, url]) {
       expect(res.status).toBe(400);
       expect(await res.text()).toBe("Bad request");
     }
